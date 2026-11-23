@@ -10,11 +10,11 @@ final class FeedStore {
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
     private(set) var paginationErrorMessage: String?
-    private(set) var nextCursor: String?
+    var nextCursor: String? { pagination.nextCursor }
+    var pageID: UUID { pagination.pageID }
 
-    @ObservationIgnored private var generation = UUID()
+    private var pagination = XTimelinePagination()
     @ObservationIgnored private var filter: FeedFilter?
-    @ObservationIgnored private var consumedCursors: Set<String> = []
 
     /// Switching accounts keeps the loaded feed until pull to refresh.
     func loadIfNeeded(filter: FeedFilter, isAuthenticated: Bool) async {
@@ -22,65 +22,57 @@ final class FeedStore {
         await load(filter: filter, isAuthenticated: isAuthenticated)
     }
 
+    /// A refresh leaves the list, footer and error rows alone until the result arrives:
+    /// changing rows mid-pull makes the refresh control jump. Another feed or signing out
+    /// clears the list straight away.
     func load(filter: FeedFilter, isAuthenticated: Bool) async {
-        generation = UUID()
-        let requestGeneration = generation
-        let changedContext = self.filter != filter
+        if self.filter != filter || !isAuthenticated { clear() }
         self.filter = filter
+        let requestGeneration = pagination.beginRefresh()
         isLoadingMore = false
-        errorMessage = nil
-        paginationErrorMessage = nil
-        // Recreate the pagination footer even if a refresh returns the same cursor.
-        nextCursor = nil
-        if changedContext || !isAuthenticated {
-            tweets = []
-            consumedCursors = []
-            hasLoaded = false
-        }
-        guard isAuthenticated else {
-            isLoading = false
-            return
-        }
+        guard isAuthenticated else { return }
 
         isLoading = true
-        defer { if generation == requestGeneration { isLoading = false } }
+        defer { if pagination.generation == requestGeneration { isLoading = false } }
         do {
-            let page = try await XClient.shared.fetchFeed(filter: filter, cursor: nil)
-            try Task.checkCancellation()
-            guard generation == requestGeneration else { return }
-            tweets = unique(page.tweets)
-            nextCursor = page.nextCursor
-            consumedCursors = []
+            let page = try await XClient.shared.fetchFeed(filter: filter)
+            guard pagination.isCurrent(requestGeneration) else { return }
+            tweets = XTimelinePagination.uniqueItems(page.tweets)
+            pagination.finishFirstPage(nextCursor: page.nextCursor)
+            errorMessage = nil
+            paginationErrorMessage = nil
             hasLoaded = true
         } catch {
-            guard generation == requestGeneration, !Task.isCancelled, !(error is CancellationError) else { return }
+            guard pagination.isCurrent(requestGeneration), !(error is CancellationError) else { return }
             errorMessage = error.localizedDescription
         }
     }
 
     func loadNextPage() async {
         guard !isLoading, !isLoadingMore, let filter, let cursor = nextCursor else { return }
-        let requestGeneration = generation
+        let requestGeneration = pagination.generation
         isLoadingMore = true
         paginationErrorMessage = nil
-        defer { if generation == requestGeneration { isLoadingMore = false } }
+        defer { if pagination.generation == requestGeneration { isLoadingMore = false } }
         do {
             let page = try await XClient.shared.fetchFeed(filter: filter, cursor: cursor)
-            try Task.checkCancellation()
-            guard generation == requestGeneration else { return }
-            var seen = Set(tweets.map(\.id))
-            tweets.append(contentsOf: page.tweets.filter { seen.insert($0.id).inserted })
-            consumedCursors.insert(cursor)
+            guard pagination.isCurrent(requestGeneration) else { return }
+            tweets.append(contentsOf: XTimelinePagination.uniqueItems(page.tweets, excluding: tweets))
             // A repeated cursor can otherwise make an empty or duplicate page loop forever.
-            nextCursor = page.nextCursor.flatMap { consumedCursors.contains($0) ? nil : $0 }
+            pagination.advance(after: cursor, nextCursor: page.nextCursor)
         } catch {
-            guard generation == requestGeneration, !Task.isCancelled, !(error is CancellationError) else { return }
+            guard pagination.isCurrent(requestGeneration), !(error is CancellationError) else { return }
             paginationErrorMessage = error.localizedDescription
         }
     }
 
-    private func unique(_ tweets: [Tweet]) -> [Tweet] {
-        var seen: Set<Int> = []
-        return tweets.filter { seen.insert($0.id).inserted }
+    private func clear() {
+        pagination.reset()
+        tweets = []
+        isLoading = false
+        isLoadingMore = false
+        hasLoaded = false
+        errorMessage = nil
+        paginationErrorMessage = nil
     }
 }

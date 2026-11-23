@@ -25,7 +25,7 @@ struct HomeView: View {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .listRowSeparator(.hidden)
-                        .task(id: model.nextCursor) { await model.loadNextPage() }
+                        .task(id: model.pageID) { await model.loadNextPage() }
                 }
             }
         }

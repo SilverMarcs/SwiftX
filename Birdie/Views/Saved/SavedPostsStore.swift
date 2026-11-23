@@ -18,6 +18,7 @@ final class SavedPostsStore {
     private(set) var errorMessage: String?
     private(set) var paginationErrorMessage: String?
     var nextCursor: String? { pagination.nextCursor }
+    var pageID: UUID { pagination.pageID }
 
     private var pagination = XTimelinePagination()
 
@@ -41,14 +42,13 @@ final class SavedPostsStore {
     }
 
     /// Reloads from the first page. Saving or unsaving elsewhere doesn't change the
-    /// list until this runs again, on pull to refresh.
+    /// list until this runs again, on pull to refresh. The rows stay as they are until the
+    /// result arrives, since changing them mid-pull makes the refresh control jump.
     func load() async {
         let session = XSessionStore.shared
         let requestGeneration = pagination.beginRefresh()
         let accountID = session.activeAccountID
         let expectedChange = XBookmarkStore.shared.changeRevision
-        errorMessage = nil
-        paginationErrorMessage = nil
         isLoadingMore = false
         guard session.isAuthenticated else { clear(); return }
         isLoading = true
@@ -60,6 +60,8 @@ final class SavedPostsStore {
             shuffledTweets = tweets.shuffled()
             XBookmarkStore.shared.recordSaved(tweets, accountID: accountID, ifUnchangedSince: expectedChange)
             pagination.finishFirstPage(nextCursor: page.nextCursor)
+            errorMessage = nil
+            paginationErrorMessage = nil
             hasLoaded = true
         } catch {
             guard pagination.isCurrent(requestGeneration), !(error is CancellationError) else { return }
@@ -90,7 +92,7 @@ final class SavedPostsStore {
     }
 
     private func clear() {
-        _ = pagination.beginRefresh()
+        pagination.reset()
         tweets = []
         shuffledTweets = []
         isLoading = false

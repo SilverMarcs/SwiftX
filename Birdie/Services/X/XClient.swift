@@ -31,16 +31,28 @@ struct XClient {
     }
 
     func fetchFeed(filter: FeedFilter, cursor: String? = nil) async throws -> XTimelinePage {
+        var page = try await fetchFeedPage(filter: filter, cursor: cursor)
+        // Ranked feeds can answer a first-page request with only a cursor. Follow it a few
+        // times so a refresh doesn't replace the list with nothing.
+        guard cursor == nil else { return page }
+        for _ in 0..<3 {
+            guard page.tweets.isEmpty, let next = page.nextCursor else { break }
+            page = try await fetchFeedPage(filter: filter, cursor: next)
+        }
+        return page
+    }
+
+    private func fetchFeedPage(filter: FeedFilter, cursor: String?) async throws -> XTimelinePage {
         let operation: String
         var variables: [String: Any] = ["count": 20]
         switch filter {
         case .recent, .popular:
             operation = "HomeLatestTimeline"
             variables["enableRanking"] = filter == .popular
-            variables["includePromotedContent"] = true
+            variables["includePromotedContent"] = false
         case .forYou:
             operation = "HomeTimeline"
-            variables["includePromotedContent"] = true
+            variables["includePromotedContent"] = false
         }
         if let cursor { variables["cursor"] = cursor }
         else { variables["requestContext"] = "launch" }
@@ -79,7 +91,7 @@ struct XClient {
 
     func fetchUserTweets(userID: Int, username: String? = nil) async throws -> [Tweet] {
         var variables: [String: Any] = [
-            "userId": String(userID), "count": 20, "includePromotedContent": true,
+            "userId": String(userID), "count": 20, "includePromotedContent": false,
             "withVoice": true, "withV2Timeline": true, "sortByMostLiked": false, "cursor": NSNull()
         ]
         if let username { variables["screenName"] = username }
