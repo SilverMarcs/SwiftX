@@ -157,7 +157,7 @@ struct XPostParser {
         let friendsCount = obj["friends_count"] as? Int ?? 0
         let statusesCount = obj["statuses_count"] as? Int ?? 0
         let location = obj["location"] as? String
-        let profileImageUrl = obj["profile_image_url_https"] as? String ?? ""
+        let profileImageUrl = XProfileImageURL.highResolution(obj["profile_image_url_https"] as? String ?? "")
         let profileBannerUrl = obj["profile_banner_url"] as? String
         let verified = obj["verified"] as? Bool
         let blue = obj["is_blue_verified"] as? Bool

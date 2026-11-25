@@ -11,7 +11,7 @@ struct XAccountRowView: View {
         let needsSignIn = session.needsSignIn(accountID: account.id)
         Button(action: action) {
             HStack {
-                AsyncImage(url: account.profileImageURL.flatMap(URL.init(string:))) { image in
+                AsyncImage(url: account.profileImageURL.map(XProfileImageURL.highResolution).flatMap(URL.init(string:))) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Image(systemName: "person.crop.circle.fill")
