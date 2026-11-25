@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AVKit
+import SwiftMediaViewer
 
 @main
 struct BirdieApp: App {
@@ -15,10 +16,13 @@ struct BirdieApp: App {
             ContentView()
         }
     }
-    
-    #if !os(macOS)
+
     init() {
+        #if !os(macOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        #endif
+        // X's streams can carry captions that show even with the system's
+        // caption setting off.
+        SMVCaptions.mode = .off
     }
-    #endif
 }
