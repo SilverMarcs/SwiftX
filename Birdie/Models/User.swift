@@ -21,7 +21,7 @@ struct User: Codable, Hashable {
     let url: String
     let username: String
     let displayname: String
-    let rawDescription: String
+    let bio: TweetText
     let created: Date
     let followersCount: Int
     let friendsCount: Int
@@ -36,7 +36,7 @@ struct User: Codable, Hashable {
 }
 
 // MARK: - MentionedUser
-struct MentionedUser: Codable {
+struct MentionedUser: Codable, Hashable {
     let id: Int
     let username: String
     let displayname: String

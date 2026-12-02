@@ -67,20 +67,14 @@ struct InReplyToUser: Codable {
 }
 
 // MARK: - Card
-struct Card: Codable {
-    let type: String?
+/// A link preview from X's own card data, sized before its image loads.
+struct Card: Codable, Hashable {
+    /// Where a tap goes.
+    let url: String
     let title: String?
-    let description: String?
-    let vanityUrl: String?
-    let url: String?
-    let photo: Photo?
-    let video: Video?
-    let options: [PollOption]?
-    let finished: Bool?
+    let domain: String?
+    let imageURL: String?
+    /// A wide image above the title (`summary_large_image`, `player`), or a small thumbnail beside it (`summary`).
+    let isLarge: Bool
 }
 
-// MARK: - PollOption
-struct PollOption: Codable {
-    let label: String
-    let votesCount: Int
-}

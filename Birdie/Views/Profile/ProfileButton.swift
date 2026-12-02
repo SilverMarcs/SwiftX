@@ -29,7 +29,7 @@ extension User {
         url: "https://x.com/SilverMarcs3",
         username: "SilverMarcs3",
         displayname: "Zabir Raihan",
-        rawDescription: "Just a random tweeter",
+        bio: TweetText("Just a random tweeter"),
         created: Date(),
         followersCount: 10,
         friendsCount: 146,

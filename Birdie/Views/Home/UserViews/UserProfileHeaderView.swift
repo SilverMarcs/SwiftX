@@ -76,8 +76,8 @@ struct UserProfileHeaderView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if !store.user.rawDescription.isEmpty {
-                Text(store.user.rawDescription)
+            if !store.user.bio.isEmpty {
+                Text(store.user.bio.attributedString)
                     .font(.callout)
                     .textSelection(.enabled)
             }

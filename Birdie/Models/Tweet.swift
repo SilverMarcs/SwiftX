@@ -58,16 +58,15 @@ struct Retweet: Codable, Hashable, Identifiable {
     let url: String
     let date: Date
     let user: User
-    let rawContent: String
+    let text: TweetText
     let replyCount: Int
     let retweetCount: Int
     let likeCount: Int
     let quoteCount: Int
     let conversationId: Int
     let conversationIdStr: String
-    let hashtags: [String]
-    let links: [Link]
     let media: Media?
+    let card: Card?
     let viewCount: Int?
     let place: Place?
     let inReplyToTweetId: Int?
@@ -77,10 +76,6 @@ struct Retweet: Codable, Hashable, Identifiable {
     let sourceUrl: String?
     let sourceLabel: String? // Twitter Web App // Twitter for iPhone
     let isBookmarked: Bool?
-
-    var parsedContent: String {
-        String.parseContent(rawContent)
-    }
 
     var twitterWebUrl: URL? {
         return URL(string: "https://twitter.com/x/status/\(id)")
@@ -100,16 +95,15 @@ struct Tweet: Hashable, Codable, Identifiable {
     let url: String
     let date: Date
     let user: User
-    let rawContent: String
+    let text: TweetText
     let replyCount: Int
     let retweetCount: Int
     let likeCount: Int
     let quoteCount: Int
     let conversationId: Int
     let conversationIdStr: String
-    let hashtags: [String]
-    let links: [Link]
     let media: Media?
+    let card: Card?
     let viewCount: Int?
     let retweetedTweet: Retweet?
     let quotedTweet: Retweet?
@@ -122,10 +116,6 @@ struct Tweet: Hashable, Codable, Identifiable {
     let sourceLabel: String?
     let isBookmarked: Bool?
 
-    var parsedContent: String {
-        String.parseContent(rawContent)
-    }
-
     var twitterWebUrl: URL? {
         return URL(string: "https://twitter.com/x/status/\(id)")
     }
@@ -135,16 +125,15 @@ struct Tweet: Hashable, Codable, Identifiable {
         self.url = retweet.url
         self.date = retweet.date
         self.user = retweet.user
-        self.rawContent = retweet.rawContent
+        self.text = retweet.text
         self.replyCount = retweet.replyCount
         self.retweetCount = retweet.retweetCount
         self.likeCount = retweet.likeCount
         self.quoteCount = retweet.quoteCount
         self.conversationId = retweet.conversationId
         self.conversationIdStr = retweet.conversationIdStr
-        self.hashtags = retweet.hashtags
-        self.links = retweet.links
         self.media = retweet.media
+        self.card = retweet.card
         self.viewCount = retweet.viewCount
         self.retweetedTweet = nil  // Since Retweet doesn't have these properties
         self.quotedTweet = nil     // Since Retweet doesn't have these properties
@@ -165,22 +154,15 @@ protocol TweetContentProtocol {
     var isBookmarked: Bool? { get }
     var user: User { get }
     var date: Date { get }
-    var rawContent: String { get }
-    var parsedContent: String { get }
-    var links: [Link] { get }
-    var hashtags: [String] { get }
+    var text: TweetText { get }
     var media: Media? { get }
+    var card: Card? { get }
     var replyCount: Int { get }
     var retweetCount: Int { get }
     var likeCount: Int { get }
     var twitterWebUrl: URL? { get }
 }
 
-extension TweetContentProtocol {
-    var parsedContent: String {
-        String.parseContent(rawContent)
-    }
-}
 // Extend Tweet to conform to the protocol
 extension Tweet: TweetContentProtocol {}
 

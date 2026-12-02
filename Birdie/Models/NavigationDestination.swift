@@ -10,5 +10,6 @@ import Foundation
 enum NavigationDestination: Hashable {
     case tweetDetail(Tweet)
     case userDetail(User)
+    case search(String)
     case settings
 }

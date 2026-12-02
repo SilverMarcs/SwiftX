@@ -39,6 +39,7 @@ enum XPayloadNormalizer {
             legacy["bookmarked"] = perspective["bookmarked"] ?? object["bookmarked"] ?? legacy["bookmarked"]
             let details = object["details"] as? [String: Any] ?? [:]
             legacy["full_text"] = details["full_text"] ?? legacy["full_text"]
+            legacy["display_text_range"] = details["display_text_range"] ?? legacy["display_text_range"]
             if let milliseconds = details["created_at_ms"] as? NSNumber {
                 legacy["created_at"] = Date(timeIntervalSince1970: milliseconds.doubleValue / 1000).ISO8601Format()
             }
@@ -50,7 +51,6 @@ enum XPayloadNormalizer {
                 legacy["extended_entities"] = ["media": media]
             }
             var entities = legacy["entities"] as? [String: Any] ?? [:]
-            entities["hashtags"] = details["hashtag_entities"] ?? entities["hashtags"]
             entities["urls"] = object["url_entities"] ?? entities["urls"]
             entities["user_mentions"] = object["mention_entities"] ?? entities["user_mentions"]
             legacy["entities"] = entities

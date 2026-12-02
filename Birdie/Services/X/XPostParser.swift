@@ -72,15 +72,9 @@ struct XPostParser {
         let conversationIdStr = (obj["conversation_id_str"] as? String) ?? idStr
         let conversationId = Int(conversationIdStr) ?? id
 
-        let hashtags = ((valueForPath("entities.hashtags", in: obj) as? [[String: Any]]) ?? [])
-            .compactMap { $0["text"] as? String }
+        let fullText = obj["full_text"] as? String ?? obj["text"] as? String ?? ""
+        let rawContent = valueForPath("note_tweet.note_tweet_results.result.text", in: obj) as? String ?? fullText
 
-        let rawContent = valueForPath("note_tweet.note_tweet_results.result.text", in: obj) as? String
-            ?? obj["full_text"] as? String
-            ?? obj["text"] as? String
-            ?? ""
-
-        let links = parseLinks(obj)
         let media = parseMedia(obj)
         let place = parsePlace(obj["place"] as? [String: Any])
         let inReplyToTweetIdStr = obj["in_reply_to_status_id_str"] as? String
@@ -93,6 +87,26 @@ struct XPostParser {
 
         let rtId = firstString(["retweeted_status_id_str", "retweeted_status_result.result.rest_id", "retweeted_status_result.result.tweet.rest_id"], in: obj)
         let qtId = firstString(["quoted_status_id_str", "quoted_status_result.result.rest_id", "quoted_status_result.result.tweet.rest_id"], in: obj)
+
+        let links = parseLinks(obj)
+        // X shows a card only when nothing else is attached.
+        let card = media == nil && qtId == nil ? parseCard(obj["card"], links: links) : nil
+        // X drops the links for media, the quoted post and the card from the end of the text.
+        let quotedTweetID = qtId.flatMap { Int($0) }
+        var trailingURLs = Set(["extended_entities.media", "entities.media"].flatMap { path in
+            (valueForPath(path, in: obj) as? [[String: Any]] ?? []).compactMap { $0["url"] as? String }
+        })
+        if let tco = card?.tco { trailingURLs.insert(tco) }
+        if let quotedTweetID {
+            trailingURLs.formUnion(links.filter { statusID(in: $0.url) == quotedTweetID }.compactMap(\.tcourl))
+        }
+        let text = TweetText(rawContent, entities: TweetText.Entities(
+            links: links,
+            mentions: parseMentions(obj),
+            trailingURLs: trailingURLs,
+            hiddenPrefix: hiddenPrefix(of: fullText, range: obj["display_text_range"]),
+            isReply: inReplyToTweetId != nil
+        ))
 
         let retweetedTweet: Retweet? = {
             guard !asRetweet, let rid = rtId, let rtObj = context.tweets[rid] else { return nil }
@@ -111,16 +125,15 @@ struct XPostParser {
             url: url,
             date: date,
             user: user,
-            rawContent: rawContent,
+            text: text,
             replyCount: replyCount,
             retweetCount: retweetCount,
             likeCount: likeCount,
             quoteCount: quoteCount,
             conversationId: conversationId,
             conversationIdStr: conversationIdStr,
-            hashtags: hashtags,
-            links: links,
             media: media,
+            card: card?.card,
             viewCount: viewCount,
             retweetedTweet: retweetedTweet,
             quotedTweet: quotedTweet,
@@ -169,7 +182,7 @@ struct XPostParser {
             url: url,
             username: username,
             displayname: displayName,
-            rawDescription: description,
+            bio: TweetText(description, entities: TweetText.Entities(links: links)),
             created: parseDate(from: createdAt),
             followersCount: followersCount,
             friendsCount: friendsCount,
@@ -198,6 +211,73 @@ struct XPostParser {
             let entries = valueForPath(path, in: obj) as? [[String: Any]] ?? []
             return entries.compactMap { Link($0) }
         }
+    }
+
+    /// A link card from X's `binding_values`. Polls, app cards and other kinds are left out.
+    private static func parseCard(_ value: Any?, links: [Link]) -> (card: Card, tco: String?)? {
+        guard var object = value as? [String: Any] else { return nil }
+        if let result = object["result"] as? [String: Any] { object = result }
+        let legacy = object["legacy"] as? [String: Any] ?? object
+        let name = legacy["name"] as? String ?? ""
+        let isLarge = name.hasSuffix("summary_large_image") || name.hasSuffix("player")
+        guard isLarge || name.hasSuffix("summary") else { return nil }
+
+        var values: [String: [String: Any]] = [:]
+        if let list = legacy["binding_values"] as? [[String: Any]] {
+            for entry in list {
+                if let key = entry["key"] as? String, let value = entry["value"] as? [String: Any] { values[key] = value }
+            }
+        } else if let dictionary = legacy["binding_values"] as? [String: [String: Any]] {
+            values = dictionary
+        }
+        func string(_ key: String) -> String? {
+            (values[key]?["string_value"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        func image(_ keys: [String]) -> String? {
+            keys.lazy.compactMap { (values[$0]?["image_value"] as? [String: Any])?["url"] as? String }.first
+        }
+
+        let tco = legacy["url"] as? String ?? string("card_url")
+        guard let url = links.first(where: { $0.tcourl == tco })?.url ?? tco else { return nil }
+        let images = isLarge
+            ? ["summary_photo_image_large", "photo_image_full_size_large", "player_image_large", "thumbnail_image_large", "summary_photo_image", "player_image", "thumbnail_image"]
+            : ["thumbnail_image_large", "thumbnail_image", "summary_photo_image", "thumbnail_image_original"]
+        let card = Card(
+            url: url,
+            title: string("title"),
+            domain: string("vanity_url") ?? string("domain") ?? URL(string: url)?.host(),
+            imageURL: image(images),
+            isLarge: isLarge
+        )
+        return (card, tco)
+    }
+
+    /// The post ID an x.com or twitter.com status link points at.
+    private static func statusID(in url: String) -> Int? {
+        guard let components = URLComponents(string: url),
+              let host = components.host?.lowercased(),
+              ["x.com", "twitter.com", "mobile.twitter.com", "www.x.com", "www.twitter.com"].contains(host) else { return nil }
+        let parts = components.path.split(separator: "/")
+        guard let index = parts.firstIndex(of: "status"), index + 1 < parts.count else { return nil }
+        return Int(parts[index + 1])
+    }
+
+    private static func parseMentions(_ obj: [String: Any]) -> [MentionedUser] {
+        ["entities.user_mentions", "note_tweet.note_tweet_results.result.entity_set.user_mentions"].flatMap { path in
+            (valueForPath(path, in: obj) as? [[String: Any]] ?? []).compactMap { entry -> MentionedUser? in
+                guard let username = entry["screen_name"] as? String,
+                      let id = (entry["id_str"] as? String).flatMap({ Int($0) }) ?? (entry["id"] as? NSNumber)?.intValue
+                else { return nil }
+                return MentionedUser(id: id, username: username, displayname: entry["name"] as? String ?? username)
+            }
+        }
+    }
+
+    /// The reply mentions before `display_text_range`, whose offsets count Unicode scalars.
+    private static func hiddenPrefix(of text: String, range: Any?) -> String? {
+        guard let start = ((range as? [Any])?.first as? NSNumber)?.intValue, start > 0,
+              start <= text.unicodeScalars.count else { return nil }
+        return String(String.UnicodeScalarView(text.unicodeScalars.prefix(start)))
     }
 
     private static func parseMedia(_ obj: [String: Any]) -> Media? {
@@ -437,16 +517,15 @@ private struct TweetPayload {
     let url: String
     let date: Date
     let user: User
-    let rawContent: String
+    let text: TweetText
     let replyCount: Int
     let retweetCount: Int
     let likeCount: Int
     let quoteCount: Int
     let conversationId: Int
     let conversationIdStr: String
-    let hashtags: [String]
-    let links: [Link]
     let media: Media?
+    let card: Card?
     let viewCount: Int?
     let retweetedTweet: Retweet?
     let quotedTweet: Retweet?
@@ -466,16 +545,15 @@ private extension Tweet {
         self.url = payload.url
         self.date = payload.date
         self.user = payload.user
-        self.rawContent = payload.rawContent
+        self.text = payload.text
         self.replyCount = payload.replyCount
         self.retweetCount = payload.retweetCount
         self.likeCount = payload.likeCount
         self.quoteCount = payload.quoteCount
         self.conversationId = payload.conversationId
         self.conversationIdStr = payload.conversationIdStr
-        self.hashtags = payload.hashtags
-        self.links = payload.links
         self.media = payload.media
+        self.card = payload.card
         self.viewCount = payload.viewCount
         self.retweetedTweet = payload.retweetedTweet
         self.quotedTweet = payload.quotedTweet
@@ -496,16 +574,15 @@ private extension Retweet {
         self.url = tweet.url
         self.date = tweet.date
         self.user = tweet.user
-        self.rawContent = tweet.rawContent
+        self.text = tweet.text
         self.replyCount = tweet.replyCount
         self.retweetCount = tweet.retweetCount
         self.likeCount = tweet.likeCount
         self.quoteCount = tweet.quoteCount
         self.conversationId = tweet.conversationId
         self.conversationIdStr = tweet.conversationIdStr
-        self.hashtags = tweet.hashtags
-        self.links = tweet.links
         self.media = tweet.media
+        self.card = tweet.card
         self.viewCount = tweet.viewCount
         self.place = tweet.place
         self.inReplyToTweetId = tweet.inReplyToTweetId
@@ -522,16 +599,15 @@ private extension Retweet {
         self.url = payload.url
         self.date = payload.date
         self.user = payload.user
-        self.rawContent = payload.rawContent
+        self.text = payload.text
         self.replyCount = payload.replyCount
         self.retweetCount = payload.retweetCount
         self.likeCount = payload.likeCount
         self.quoteCount = payload.quoteCount
         self.conversationId = payload.conversationId
         self.conversationIdStr = payload.conversationIdStr
-        self.hashtags = payload.hashtags
-        self.links = payload.links
         self.media = payload.media
+        self.card = payload.card
         self.viewCount = payload.viewCount
         self.place = payload.place
         self.inReplyToTweetId = payload.inReplyToTweetId

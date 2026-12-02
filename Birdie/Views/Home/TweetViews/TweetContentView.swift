@@ -5,7 +5,6 @@ struct TweetContentView: View {
     var hideHeader = false
     /// Shows a Reply button beside the actions menu when set.
     var onReply: (() -> Void)?
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(NavigationPathManager.self) private var navManager
 
     var body: some View {
@@ -14,19 +13,19 @@ struct TweetContentView: View {
                 TweetHeader(tweet: tweet)
             }
 
-            ExpandableText(text: tweet.parsedContent)
-                .font(.body)
+            if let replyingTo = tweet.text.replyingToString {
+                Text(replyingTo)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
 
-            ForEach(tweet.links, id: \.url) { link in
-                if let url = URL(string: link.url) {
-                    SwiftUI.Link(destination: url) {
-                        Label(link.text ?? "Link", systemImage: "link")
-                            .labelStyle(RetweetLabel())
-                            .foregroundStyle(.blue)
-                            .brightness(colorScheme == .dark ? 0.6 : 0)
-                    }
-                    .buttonStyle(.plain)
-                }
+            if !tweet.text.isEmpty {
+                ExpandableText(text: tweet.text)
+                    .font(.body)
+            }
+
+            if let card = tweet.card {
+                LinkPreviewCard(card: card)
             }
 
             if let media = tweet.media {
