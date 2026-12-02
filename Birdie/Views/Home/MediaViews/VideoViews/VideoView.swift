@@ -43,9 +43,9 @@ struct VideoView: View {
         .clipShape(.rect(cornerRadius: 12))
         .aspectRatio(displayAspectRatio, contentMode: .fit)
         // Portrait videos use their full height on iPhone; this only stops a
-        // tall video from outgrowing a wide iPad column.
+        // tall video from outgrowing a wide iPad column, and centers it there.
         .frame(maxHeight: 720)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     /// The video's own shape, kept within 9:16 portrait and 3:1 landscape.
