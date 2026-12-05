@@ -21,6 +21,10 @@ enum XGraphQLRequest {
                 let encoded = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
                 return URLQueryItem(name: key, value: String(decoding: encoded, as: UTF8.self))
             }
+            // X reads a bare `+` as a space, which corrupts any cursor that contains one.
+            if let query = components?.percentEncodedQuery {
+                components?.percentEncodedQuery = query.replacingOccurrences(of: "+", with: "%2B")
+            }
             guard let url = components?.url else { throw XClientError.invalidResponse }
             request.url = url
         } else {
