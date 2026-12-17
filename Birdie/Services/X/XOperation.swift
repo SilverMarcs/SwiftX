@@ -1,6 +1,6 @@
 import Foundation
 
-struct XOperation: Sendable {
+struct XOperation: Equatable, Sendable {
     let name: String
     let queryID: String
     let method: String

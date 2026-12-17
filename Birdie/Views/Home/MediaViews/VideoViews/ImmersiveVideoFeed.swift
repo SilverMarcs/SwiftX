@@ -11,17 +11,19 @@ final class ImmersiveVideoFeed: SMVVideoFeed {
     private let pinnedTweetID: Int
     private var cursor: String?
     private var consumedCursors = Set<String>()
+    private var seenIDs: Set<Int>
+    private var seenURLs: Set<URL>
     private var hasEnded = false
 
-    /// - Parameter pinnedTweetID: The opened post, whose video is page 0.
-    init(pinnedTweetID: Int) {
+    init(pinnedTweetID: Int, initialVideoURL: URL?) {
         self.pinnedTweetID = pinnedTweetID
+        seenIDs = [pinnedTweetID]
+        seenURLs = initialVideoURL.map { [$0] } ?? []
     }
 
     func nextVideos() async throws -> [SMVVideoItem] {
-        // Pages can hold only non-video posts, so keep going a little.
-        for _ in 0..<3 {
-            guard !hasEnded else { return [] }
+        // The viewer treats an empty batch as the end, even if X supplied another cursor.
+        while !hasEnded {
             let page = try await XClient.shared.fetchImmersiveVideos(pinnedTweetID: pinnedTweetID, cursor: cursor)
             if let current = cursor { consumedCursors.insert(current) }
             if let next = page.nextCursor, !next.isEmpty, !consumedCursors.contains(next) {
@@ -38,9 +40,10 @@ final class ImmersiveVideoFeed: SMVVideoFeed {
     private func item(for tweet: Tweet) -> SMVVideoItem? {
         let post: any TweetContentProtocol
         if let retweeted = tweet.retweetedTweet { post = retweeted } else { post = tweet }
-        guard let video = post.media?.videos?.first,
-              let url = video.playbackURL else { return nil }
+        guard let video = post.media?.videos?.first, let url = video.playbackURL else { return nil }
         XBookmarkStore.shared.recordKnownState(of: post)
+        guard !seenIDs.contains(post.id), seenURLs.insert(url).inserted else { return nil }
+        seenIDs.insert(post.id)
         return SMVVideoItem(id: String(post.id), url: url,
                             thumbnailURL: URL(string: video.thumbnailUrl),
                             title: "Video by \(post.user.displayname)")

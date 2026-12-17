@@ -62,6 +62,6 @@ struct VideoView: View {
     private func makeFeed() -> any SMVVideoFeed {
         // The overlay looks the post up by ID, so keep what this payload knows.
         XBookmarkStore.shared.recordKnownState(of: tweet)
-        return ImmersiveVideoFeed(pinnedTweetID: tweet.id)
+        return ImmersiveVideoFeed(pinnedTweetID: tweet.id, initialVideoURL: video.playbackURL)
     }
 }

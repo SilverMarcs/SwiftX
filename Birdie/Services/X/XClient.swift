@@ -66,7 +66,7 @@ struct XClient {
     func fetchProfile(userID: Int, username: String? = nil) async throws -> XProfile {
         let json: [String: Any]
         if let username, !username.isEmpty {
-            json = try await perform("UserByScreenName", variables: ["screenName": username, "withSafetyModeUserFields": true])
+            json = try await perform("UserByScreenName", variables: ["screenName": username, "withIdentity": true])
         } else {
             json = try await perform("UserByRestId", variables: ["userId": String(userID), "withSafetyModeUserFields": true])
         }
@@ -190,11 +190,12 @@ struct XClient {
             }
             if response.statusCode == 429 || codes.contains(88) { throw XClientError.rateLimited }
             if response.statusCode == 404 { registry.invalidateMetadata(for: name) }
-            if !operation.isMutation, attempt == 0, [400, 404].contains(response.statusCode) {
+            let shouldRefresh = [400, 404].contains(response.statusCode)
+                || (response.statusCode == 422 && ["UserByScreenName", "immersiveTimelineQuery"].contains(name))
+            if !operation.isMutation, attempt == 0, shouldRefresh {
                 await registry.refresh(for: name, force: true)
                 try Task.checkCancellation()
-                if let refreshed = registry.operation(named: name),
-                   try XGraphQLRequest.make(operation: refreshed, variables: variables, credentials: credentials) != request {
+                if let refreshed = registry.operation(named: name), refreshed != operation {
                     operation = refreshed
                     continue
                 }
