@@ -65,6 +65,7 @@ final class XProfileStore {
             relationship = profile.relationship
             relationshipAccountID = accountID
             relationshipErrorMessage = nil
+            prepareFollowing()
         } catch {
             guard isCurrent(id), !(error is CancellationError) else { return }
             profileErrorMessage = error.localizedDescription
@@ -83,7 +84,7 @@ final class XProfileStore {
     func toggleFollowing() async {
         guard canChangeFollowing, let relationship else { return }
         let id = requestID
-        let shouldFollow = !relationship.isFollowing && !relationship.isRequested
+        let shouldFollow = Self.shouldFollow(relationship)
         isMutating = true
         relationshipErrorMessage = nil
         defer { if requestID == id { isMutating = false } }
@@ -92,10 +93,21 @@ final class XProfileStore {
             let result = try await XClient.shared.setFollowing(userID: user.id, following: shouldFollow, username: user.username)
             guard isCurrent(id) else { return }
             self.relationship = result
+            prepareFollowing()
         } catch {
             guard isCurrent(id), !(error is CancellationError) else { return }
             relationshipErrorMessage = error.localizedDescription
         }
+    }
+
+    /// Starts discovery for the write the follow button would send next.
+    private func prepareFollowing() {
+        guard let relationship, !isOwnAccount else { return }
+        XClient.shared.prepareFollowing(Self.shouldFollow(relationship))
+    }
+
+    private static func shouldFollow(_ relationship: XRelationship) -> Bool {
+        !relationship.isFollowing && !relationship.isRequested
     }
 
     private func isCurrent(_ id: UUID) -> Bool {
