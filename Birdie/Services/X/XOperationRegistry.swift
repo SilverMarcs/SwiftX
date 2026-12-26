@@ -5,7 +5,8 @@ import Foundation
 final class XOperationRegistry {
     static let shared = XOperationRegistry()
 
-    private var operations: [String: XOperation] = [:]
+    private let builtIns: [String: XOperation]
+    private var operations: [String: XOperation]
     private var observedNames = Set<String>()
     private var successfulRefreshes: [String: Date] = [:]
     private var failedRefreshes: [String: Date] = [:]
@@ -15,9 +16,11 @@ final class XOperationRegistry {
     private var lastFailedRefresh: Date?
 
     private init() {
-        for definition in XOperationCatalog.definitions {
-            if let id = definition.queryID { install(definition.operation(queryID: id)) }
-        }
+        builtIns = Dictionary(XOperationCatalog.definitions.compactMap { definition in
+            definition.queryID.map { (definition.canonicalName, definition.operation(queryID: $0)) }
+        }, uniquingKeysWith: { $1 })
+        operations = builtIns
+        restore()
     }
 
     func operation(named name: String) -> XOperation? { operations[XOperationCatalog.canonicalName(name)] }
@@ -26,7 +29,7 @@ final class XOperationRegistry {
     func invalidateMetadata(for name: String) {
         let canonical = XOperationCatalog.canonicalName(name)
         successfulRefreshes[canonical] = nil
-        observedNames.remove(canonical)
+        if observedNames.remove(canonical) != nil { save() }
     }
 
     /// An observed signed-in web request takes precedence over public fallback metadata.
@@ -59,6 +62,7 @@ final class XOperationRegistry {
                                      fieldToggles: object("fieldToggles")?.compactMapValues { $0 as? Bool }))
         observedNames.insert(definition.canonicalName)
         successfulRefreshes[definition.canonicalName] = .now
+        save()
     }
 
     /// Writes discover metadata before sending once; discovery never performs the write itself.
@@ -92,7 +96,7 @@ final class XOperationRegistry {
                 successfulRefreshes[discovered] = finishedAt
                 failedRefreshes[discovered] = nil
             }
-            if found.isEmpty { lastFailedRefresh = finishedAt }
+            if found.isEmpty { lastFailedRefresh = finishedAt } else { save() }
             refreshTask = nil
             requestedNames = []
             return found
@@ -151,6 +155,49 @@ final class XOperationRegistry {
 
     private func install(_ operation: XOperation) {
         operations[XOperationCatalog.canonicalName(operation.name)] = operation
+    }
+
+    /// Metadata learned from discovery or login, kept for later launches of the same build.
+    /// Refresh times are not kept, and another build's built-in IDs take over.
+    private struct Saved: Codable {
+        let build: String
+        let operations: [String: XOperation]
+        let observedNames: Set<String>
+    }
+
+    private static let savedKey = "XOperationRegistry.learned"
+
+    private static var build: String? {
+        guard let info = Bundle.main.infoDictionary,
+              let version = info["CFBundleShortVersionString"] as? String,
+              let build = info["CFBundleVersion"] as? String else { return nil }
+        return "\(version) (\(build))"
+    }
+
+    private func restore() {
+        guard let data = UserDefaults.standard.data(forKey: Self.savedKey),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data),
+              let build = Self.build, saved.build == build else { return }
+        for (key, operation) in saved.operations {
+            guard let definition = XOperationCatalog.definition(named: operation.name),
+                  definition.canonicalName == key, definition.method == operation.method,
+                  definition.isMutation == operation.isMutation,
+                  Self.isXAPI(operation.endpoint), Self.isValidID(operation.queryID) else { continue }
+            install(operation)
+            if saved.observedNames.contains(key) { observedNames.insert(key) }
+        }
+    }
+
+    private func save() {
+        guard let build = Self.build else { return }
+        let learned = operations.filter { builtIns[$0.key] != $0.value }
+        guard !learned.isEmpty else {
+            UserDefaults.standard.removeObject(forKey: Self.savedKey)
+            return
+        }
+        let saved = Saved(build: build, operations: learned, observedNames: observedNames.intersection(learned.keys))
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        UserDefaults.standard.set(data, forKey: Self.savedKey)
     }
 
     private static func fetch(_ url: URL, timeout: TimeInterval) async -> String? {
