@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VideoPlaybackSettingsView: View {
     @AppStorage("autoplay") var autoplay: Bool = true
-    @AppStorage("muteOnPlay") var muteOnPlay: Bool = false
+    @AppStorage("muteOnPlay") var muteOnPlay: Bool = true
     
     var body: some View {
         Section("Playback Settings") {
