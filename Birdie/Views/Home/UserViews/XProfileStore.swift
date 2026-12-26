@@ -19,6 +19,10 @@ final class XProfileStore {
     /// stays disabled until a refresh loads the new account's relationship.
     private var relationshipAccountID: Int?
     @ObservationIgnored private var requestID = UUID()
+    /// The last load in which both requests succeeded, so returning to this screen can reuse it.
+    @ObservationIgnored private var lastLoad: (accountID: Int?, date: Date, followChanges: Int)?
+    /// Counts follow attempts on any profile, so every copy of a profile reloads after one.
+    private static var followChanges = 0
 
     init(user: User) {
         initialUser = user
@@ -47,12 +51,22 @@ final class XProfileStore {
         return "\(followButtonTitle) @\(user.username)"
     }
 
+    /// Reappearing skips the load when one succeeded for the active account in the last minute
+    /// and no follow changed since. Pull to refresh and Try Again always call `load()`.
+    func loadIfNeeded() async {
+        if let lastLoad, lastLoad.accountID == XSessionStore.shared.activeAccountID,
+           lastLoad.followChanges == Self.followChanges, Date.now.timeIntervalSince(lastLoad.date) < 60 { return }
+        await load()
+    }
+
     func load() async {
         let session = XSessionStore.shared
         let accountID = session.activeAccountID
         guard session.isAuthenticated, !isLoading, !isMutating else { return }
         let id = UUID()
+        let followChanges = Self.followChanges
         requestID = id
+        lastLoad = nil
         isLoading = true
         profileErrorMessage = nil
         tweetsErrorMessage = nil
@@ -78,6 +92,10 @@ final class XProfileStore {
             guard isCurrent(id), !(error is CancellationError) else { return }
             tweetsErrorMessage = error.localizedDescription
         }
+
+        if profileErrorMessage == nil, tweetsErrorMessage == nil {
+            lastLoad = (accountID, .now, followChanges)
+        }
     }
 
     func toggleFollowing() async {
@@ -86,7 +104,10 @@ final class XProfileStore {
         let shouldFollow = !relationship.isFollowing && !relationship.isRequested
         isMutating = true
         relationshipErrorMessage = nil
-        defer { if requestID == id { isMutating = false } }
+        defer {
+            Self.followChanges += 1
+            if requestID == id { isMutating = false }
+        }
 
         do {
             let result = try await XClient.shared.setFollowing(userID: user.id, following: shouldFollow, username: user.username)
