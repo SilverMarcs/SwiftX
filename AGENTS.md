@@ -10,7 +10,8 @@
 ## Releases
 
 - A push to `main` runs `.github/workflows/app-store-release.yml`: it picks the version, starts Xcode Cloud (manual start) and submits to App Review. Changes that only touch `*.md`, `Screenshots/` or `.github/` don't release.
-- CI picks the version: it keeps `MARKETING_VERSION` until the App Store has used it, then adds 1 to the last number and commits the bump. Don't bump versions locally.
+- CI picks the version: it keeps `MARKETING_VERSION` until the App Store has used it, otherwise it adds 1 to the last number of the newest App Store version and commits the bump. Don't bump versions locally.
+- A push pulls back a version already waiting for App Review and resubmits it with the new build. Put `[skip ci]` in the commit message to push without releasing.
 
 ## Git
 
