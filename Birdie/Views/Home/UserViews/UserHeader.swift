@@ -8,7 +8,7 @@ struct UserHeader: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Group {
-                if let url = URL(string: user.profileImageUrl) {
+                if let url = URL(string: XProfileImageURL.rowSize(user.profileImageUrl)) {
                     CachedAsyncImage(url: url, targetSize: Int((45 * displayScale).rounded(.up)))
                         .aspectRatio(contentMode: .fill)
                 } else {
