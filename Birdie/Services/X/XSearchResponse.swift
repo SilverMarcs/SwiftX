@@ -18,7 +18,10 @@ struct XSearchResponse {
             throw XClientError.invalidResponse
         }
 
-        let entries = instructions.flatMap { $0["entries"] as? [[String: Any]] ?? [] }
+        // Later pages can move the Bottom cursor into a TimelineReplaceEntry instruction.
+        let entries = instructions.flatMap { instruction in
+            (instruction["entries"] as? [[String: Any]] ?? []) + [instruction["entry"] as? [String: Any]].compactMap { $0 }
+        }
         var tweetIDs: [Int] = []
         var userIDs: [Int] = []
         var cursor: String?
