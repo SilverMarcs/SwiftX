@@ -47,7 +47,6 @@ struct ContentView: View {
         })
 
     }
-    // Helper function to check if URL is from YouTube
     private func isYouTubeURL(_ url: URL) -> Bool {
         let urlString = url.absoluteString.lowercased()
         return urlString.contains("youtube.com") || urlString.contains("youtu.be")

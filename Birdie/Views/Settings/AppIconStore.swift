@@ -19,8 +19,7 @@ final class AppIconStore {
     }
 
     func select(_ option: AppIconOption) async {
-        guard Self.supportsAlternateIcons,
-              !isChangingIcon,
+        guard !isChangingIcon,
               currentIconName != option.alternateIconName else { return }
 
         isChangingIcon = true
