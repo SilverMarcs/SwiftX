@@ -8,41 +8,16 @@ nonisolated struct XPostParser {
 
     /// - Parameter only: The IDs of the posts wanted. Quoted and reposted posts are still parsed
     ///   inside the posts that carry them, but aren't parsed a second time on their own.
-    static func parseTweets(from json: [String: Any], limit: Int = -1, only wanted: Set<String>? = nil) -> [Tweet] {
+    static func parseTweets(from json: [String: Any], only wanted: Set<String>? = nil) -> [Tweet] {
         let rep = toOldRepresentation(json)
-        var results: [Tweet] = []
-        var ids = Set<Int>()
-
-        for (key, value) in rep.tweets {
-            guard limit == -1 || results.count < limit else { break }
-            if let wanted, !wanted.contains(key) { continue }
-            if let tweet = parseTweet(from: value, context: rep, visited: []) {
-                if !ids.contains(tweet.id) {
-                    ids.insert(tweet.id)
-                    results.append(tweet)
-                }
-            }
+        return rep.tweets.compactMap { key, value in
+            if let wanted, !wanted.contains(key) { return nil }
+            return parseTweet(from: value, context: rep, visited: [])
         }
-
-        return results
     }
 
-    static func parseUsers(from json: [String: Any], limit: Int = -1) -> [User] {
-        let rep = toOldRepresentation(json)
-        var results: [User] = []
-        var ids = Set<Int>()
-
-        for (_, value) in rep.users {
-            guard limit == -1 || results.count < limit else { break }
-            if let user = parseUser(value) {
-                if !ids.contains(user.id) {
-                    ids.insert(user.id)
-                    results.append(user)
-                }
-            }
-        }
-
-        return results
+    static func parseUsers(from json: [String: Any]) -> [User] {
+        toOldRepresentation(json).users.values.compactMap(parseUser)
     }
 
     private static func parseTweet(
@@ -150,11 +125,7 @@ nonisolated struct XPostParser {
             isBookmarked: obj["bookmarked"] as? Bool
         )
 
-        if asRetweet {
-            return Tweet(from: Retweet(from: payload))
-        } else {
-            return Tweet(from: payload)
-        }
+        return Tweet(from: payload)
     }
 
     private static func parseUser(_ obj: [String: Any]) -> User? {
@@ -382,13 +353,8 @@ nonisolated struct XPostParser {
         let parts = path.split(separator: ".").map(String.init)
         var current: Any? = dict
         for key in parts {
-            if let d = current as? [String: Any] {
-                current = d[key]
-            } else if let arr = current as? [[String: Any]], let index = Int(key), index < arr.count {
-                current = arr[index]
-            } else {
-                return nil
-            }
+            guard let d = current as? [String: Any] else { return nil }
+            current = d[key]
         }
         return current
     }
@@ -485,9 +451,6 @@ nonisolated struct XPostParser {
         if let restIdStr = obj["rest_id"] as? String {
             merged["id_str"] = restIdStr
             merged["id"] = Int(restIdStr)
-        } else if let restIdInt = obj["rest_id"] as? Int {
-            merged["id_str"] = String(restIdInt)
-            merged["id"] = restIdInt
         }
 
         merged["legacy"] = nil
@@ -595,31 +558,6 @@ nonisolated private extension Retweet {
         self.sourceUrl = tweet.sourceUrl
         self.sourceLabel = tweet.sourceLabel
         self.isBookmarked = tweet.isBookmarked
-    }
-
-    init(from payload: TweetPayload) {
-        self.id = payload.id
-        self.url = payload.url
-        self.date = payload.date
-        self.user = payload.user
-        self.text = payload.text
-        self.replyCount = payload.replyCount
-        self.retweetCount = payload.retweetCount
-        self.likeCount = payload.likeCount
-        self.quoteCount = payload.quoteCount
-        self.conversationId = payload.conversationId
-        self.conversationIdStr = payload.conversationIdStr
-        self.media = payload.media
-        self.card = payload.card
-        self.viewCount = payload.viewCount
-        self.place = payload.place
-        self.inReplyToTweetId = payload.inReplyToTweetId
-        self.inReplyToTweetIdStr = payload.inReplyToTweetIdStr
-        self.inReplyToUser = payload.inReplyToUser
-        self.source = payload.source
-        self.sourceUrl = payload.sourceUrl
-        self.sourceLabel = payload.sourceLabel
-        self.isBookmarked = payload.isBookmarked
     }
 }
 

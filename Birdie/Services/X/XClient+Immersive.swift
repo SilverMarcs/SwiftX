@@ -5,10 +5,10 @@ extension XClient {
     ///
     /// X seeds it with the opened post (`pinnedTweetId`) and the screen it came from; the
     /// opened post itself is not repeated in the results. Pages hold roughly a dozen videos.
-    func fetchImmersiveVideos(pinnedTweetID: Int, pageName: String = "home", cursor: String? = nil) async throws -> XTimelinePage {
+    func fetchImmersiveVideos(pinnedTweetID: Int, cursor: String? = nil) async throws -> XTimelinePage {
         let variables: [String: Any] = [
             "pinnedTweetId": String(pinnedTweetID),
-            "pageName": pageName,
+            "pageName": "home",
             "cursor": cursor ?? NSNull()
         ]
         return try await XTimelineResponse.page(from: perform("immersiveTimelineQuery", variables: variables))

@@ -9,7 +9,7 @@ final class XOperationRegistry {
     private var observedNames = Set<String>()
     private var successfulRefreshes: [String: Date] = [:]
     private var failedRefreshes: [String: Date] = [:]
-    private var refreshTask: Task<Set<String>, Never>?
+    private var refreshTask: Task<Void, Never>?
     private var requestedNames = Set<String>()
     /// Names only a background warm-up asked for. Their failures leave no back-off behind.
     private var warmUpNames = Set<String>()
@@ -93,7 +93,7 @@ final class XOperationRegistry {
                 deadline = currentTime.addingTimeInterval(4)
                 visitLimit += 8
             }
-            _ = await task.value
+            await task.value
             return
         }
         deadline = currentTime.addingTimeInterval(4)
@@ -121,10 +121,9 @@ final class XOperationRegistry {
             refreshTask = nil
             requestedNames = []
             warmUpNames = []
-            return found
         }
         refreshTask = task
-        _ = await task.value
+        await task.value
     }
 
     /// Fetches only public bootstrap and relevant route scripts, within a total deadline and asset count.
