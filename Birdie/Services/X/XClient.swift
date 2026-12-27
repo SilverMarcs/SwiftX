@@ -185,6 +185,7 @@ struct XClient {
             try Task.checkCancellation()
             guard let response = response as? HTTPURLResponse else { throw XClientError.invalidResponse }
             let json = await Self.decode(body)
+            try Task.checkCancellation()
             let codes = (json?["errors"] as? [[String: Any]] ?? []).compactMap { $0["code"] as? Int }
             if response.statusCode == 401 || codes.contains(where: [32, 89, 215, 239].contains) {
                 if let accountID { sessionStore.expire(accountID: accountID, credentials: credentials) }
