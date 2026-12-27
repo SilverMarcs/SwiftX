@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import WebKit
 
-@MainActor
 @Observable
 final class XLoginController: NSObject, WKScriptMessageHandler, WKHTTPCookieStoreObserver {
     let page: WebPage

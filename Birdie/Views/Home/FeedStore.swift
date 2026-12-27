@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-@MainActor
 @Observable
 final class FeedStore {
     private(set) var tweets: [Tweet] = []

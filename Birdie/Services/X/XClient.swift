@@ -1,7 +1,6 @@
 import Foundation
 
 /// All X calls use the signed-in account's web session. No API credentials are bundled.
-@MainActor
 struct XClient {
     static let shared = XClient()
 

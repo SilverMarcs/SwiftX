@@ -4,7 +4,6 @@ import Foundation
 ///
 /// Like the web client, posts wait here only until the next home timeline request sends
 /// them as `seenTweetIds`, then they're dropped. The queue belongs to one account at a time.
-@MainActor
 final class XSeenPosts {
     static let shared = XSeenPosts()
 

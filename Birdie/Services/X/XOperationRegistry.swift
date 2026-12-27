@@ -1,7 +1,6 @@
 import Foundation
 
 /// Keeps public operation metadata only. Request cookies, tokens, and user variables are discarded.
-@MainActor
 final class XOperationRegistry {
     static let shared = XOperationRegistry()
 
@@ -99,7 +98,7 @@ final class XOperationRegistry {
         }
         deadline = currentTime.addingTimeInterval(4)
         visitLimit = 8
-        let task = Task { @MainActor [self] in
+        let task = Task { [self] in
             let found = await discover()
             let finishedAt = Date.now
             for requested in requestedNames {

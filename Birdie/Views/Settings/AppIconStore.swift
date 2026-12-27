@@ -2,7 +2,6 @@
 import Observation
 import UIKit
 
-@MainActor
 @Observable
 final class AppIconStore {
     private(set) var currentIconName = UIApplication.shared.alternateIconName
