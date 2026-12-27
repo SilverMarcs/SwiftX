@@ -106,16 +106,14 @@ struct XClient {
         return try XTimelineResponse(json: json).tweets.filter { $0.inReplyToTweetId == tweetID }
     }
 
-    func searchTweets(query: String) async throws -> [Tweet] {
-        let pages = try await search(query: query, product: "Latest")
-        var seen = Set<Int>()
-        return pages.flatMap(\.tweets).filter { seen.insert($0.id).inserted }
+    func searchTweets(query: String, cursor: String? = nil) async throws -> XTimelinePage {
+        let page = try await search(query: query, product: "Latest", cursor: cursor)
+        return XTimelinePage(tweets: page?.tweets ?? [], nextCursor: page?.nextCursor)
     }
 
-    func searchUsers(query: String) async throws -> [User] {
-        let pages = try await search(query: query, product: "People")
-        var seen = Set<Int>()
-        return pages.flatMap(\.users).filter { seen.insert($0.id).inserted }
+    func searchUsers(query: String, cursor: String? = nil) async throws -> (users: [User], nextCursor: String?) {
+        let page = try await search(query: query, product: "People", cursor: cursor)
+        return (page?.users ?? [], page?.nextCursor)
     }
 
     func setFollowing(userID: Int, following: Bool, username: String? = nil) async throws -> XRelationship {
@@ -158,22 +156,13 @@ struct XClient {
         return id
     }
 
-    private func search(query: String, product: String) async throws -> [XSearchResponse] {
+    /// Fetches one page of results. The caller keeps the cursor to load the next one.
+    private func search(query: String, product: String, cursor: String?) async throws -> XSearchResponse? {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return [] }
-        var pages: [XSearchResponse] = []
-        var cursor: String?
-        var seen = Set<String>()
-        for _ in 0..<2 {
-            var variables: [String: Any] = ["rawQuery": query, "product": product, "querySource": "typed_query", "count": 20, "withMediaGridTweet": false]
-            if let cursor { variables["cursor"] = cursor }
-            let json = try await perform("SearchByRawQuery", variables: variables)
-            let page = try XSearchResponse(json: json)
-            pages.append(page)
-            guard let next = page.nextCursor, seen.insert(next).inserted else { break }
-            cursor = next
-        }
-        return pages
+        guard !query.isEmpty else { return nil }
+        var variables: [String: Any] = ["rawQuery": query, "product": product, "querySource": "typed_query", "count": 20, "withMediaGridTweet": false]
+        if let cursor { variables["cursor"] = cursor }
+        return try XSearchResponse(json: await perform("SearchByRawQuery", variables: variables))
     }
 
     func perform(_ name: String, variables: [String: Any], credentials override: XCredentials? = nil) async throws -> [String: Any] {
