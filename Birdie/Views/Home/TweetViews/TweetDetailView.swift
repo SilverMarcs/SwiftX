@@ -10,6 +10,8 @@ import SwiftUI
 struct TweetDetailView: View {
     let tweet: Tweet
     @State private var replies: [Tweet] = []
+    /// A post with no direct replies would otherwise refetch on every return to it.
+    @State private var loaded = false
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showingReply = false
@@ -52,7 +54,7 @@ struct TweetDetailView: View {
             }
         }
         .task {
-            if replies.isEmpty {
+            if !loaded {
                 await loadReplies()
             }
         }
@@ -69,6 +71,7 @@ struct TweetDetailView: View {
             withAnimation {
                 replies = fetched
             }
+            loaded = true
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             errorMessage = error.localizedDescription
