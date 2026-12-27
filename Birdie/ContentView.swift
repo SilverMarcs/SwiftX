@@ -11,7 +11,9 @@ struct ContentView: View {
     var body: some View {
         TabView {
             Tab("Feed", systemImage: "bird") {
-                HomeTab()
+                TabNavigationStack {
+                    HomeView()
+                }
             }
 
             Tab("Saved", systemImage: "bookmark") {
@@ -27,7 +29,9 @@ struct ContentView: View {
             }
 
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
-                SearchTab()
+                TabNavigationStack {
+                    SearchView()
+                }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
