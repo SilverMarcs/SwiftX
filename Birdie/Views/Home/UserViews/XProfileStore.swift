@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-@MainActor
 @Observable
 final class XProfileStore {
     // User equality compares IDs; observing the response also publishes updated profile fields.

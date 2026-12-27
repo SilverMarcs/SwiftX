@@ -1,7 +1,6 @@
 import Foundation
 
 /// Shared bookkeeping for timelines that load one page at a time.
-@MainActor
 struct XTimelinePagination {
     private(set) var nextCursor: String?
     /// Changes whenever a page lands. The list footer's load task is keyed on it, so it

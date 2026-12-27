@@ -2,7 +2,6 @@ import Foundation
 import Observation
 
 /// Saved and Settings share one paging position and at most one bookmark request.
-@MainActor
 @Observable
 final class SavedPostsStore {
     private let disk: SavedPostsDisk?

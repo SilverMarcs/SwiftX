@@ -2,7 +2,6 @@ import Foundation
 import Observation
 
 /// One instance per active account, shared by every bookmark button and Saved.
-@MainActor
 @Observable
 final class XBookmarkStore {
     static var shared: XBookmarkStore { XSessionStore.shared.bookmarks }

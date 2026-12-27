@@ -6,7 +6,6 @@ import SwiftMediaViewer
 ///
 /// The viewer creates a fresh feed each time it opens, so cursors never leak between
 /// presentations and nothing is fetched until the viewer asks for more.
-@MainActor
 final class ImmersiveVideoFeed: SMVVideoFeed {
     // The viewer exposes only IDs to its overlay. Keep each post for the life
     // of this presentation so saving a video never needs a post lookup.

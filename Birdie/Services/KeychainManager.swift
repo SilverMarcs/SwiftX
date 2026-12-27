@@ -1,7 +1,6 @@
 import Foundation
 import Security
 
-@MainActor
 final class KeychainManager {
     static let shared = KeychainManager()
     private let service = "com.SilverMarcs.Birdie"

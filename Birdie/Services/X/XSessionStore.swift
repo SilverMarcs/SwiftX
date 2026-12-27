@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import WebKit
 
-@MainActor
 @Observable
 final class XSessionStore {
     static let shared = XSessionStore()
