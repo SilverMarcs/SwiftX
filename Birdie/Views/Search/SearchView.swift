@@ -26,6 +26,17 @@ struct SearchView: View {
                             .listRowSeparator(.visible, edges: .bottom)
                         }
                     }
+
+                    if model.nextCursor != nil {
+                        if let error = model.paginationErrorMessage {
+                            FeedRetryRow(message: error) { await model.loadNextPage() }
+                        } else {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                                .listRowSeparator(.hidden)
+                                .task(id: model.pageID) { await model.loadNextPage() }
+                        }
+                    }
                 }
                 .listStyle(.plain)
                 .contentMargins(.top, 5, for: .scrollContent)

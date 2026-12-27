@@ -10,6 +10,17 @@ struct TweetSearchResultsView: View {
             TweetItemsView(tweets: store.tweets)
                 .frame(maxWidth: 800)
                 .frame(maxWidth: .infinity)
+
+            if store.nextCursor != nil {
+                if let error = store.paginationErrorMessage {
+                    FeedRetryRow(message: error) { await store.loadNextPage() }
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
+                        .task(id: store.pageID) { await store.loadNextPage() }
+                }
+            }
         }
         .listStyle(.plain)
         .overlay {
