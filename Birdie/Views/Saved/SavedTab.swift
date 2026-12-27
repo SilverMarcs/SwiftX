@@ -3,7 +3,8 @@ import SwiftUI
 struct SavedTab: View {
     var body: some View {
         TabNavigationStack {
-            SavedPostsView()
+            SavedPostsView(model: XBookmarkStore.shared.savedPosts)
+                .id(XBookmarkStore.shared.accountID)
         }
     }
 }

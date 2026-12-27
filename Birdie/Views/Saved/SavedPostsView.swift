@@ -1,33 +1,50 @@
 import SwiftUI
 
 struct SavedPostsView: View {
-    @State private var model = SavedPostsStore()
+    let model: SavedPostsStore
+    @AppStorage("savedVideoOrder") private var useSavedOrder = false
     @State private var showingSignIn = false
-    /// Not remembered: Saved always opens newest first.
     @State private var order: SavedPostsOrder = .recent
-    private var session: XSessionStore { .shared }
+    @State private var shuffled: [Int] = []
+    @State private var tweets: [Tweet] = []
+    @State private var loadedRevision = 0
+    @State private var limit = 40
+    @State private var readError: String?
+    @State private var scrollToFirst = false
+
+    private struct Page: Equatable {
+        let ids: [Int]
+        let revision: Int
+    }
+
+    private var ids: [Int] { order == .recent ? model.ids : shuffled }
 
     var body: some View {
-        let tweets = model.visibleTweets(in: order)
+        let visible = Array(ids.prefix(limit))
         ScrollViewReader { proxy in
             List {
                 TweetItemsView(tweets: tweets)
+                    .environment(\.savedVideoOrder, useSavedOrder ? ids : nil)
                     .frame(maxWidth: 800)
                     .frame(maxWidth: .infinity)
-
-                if !tweets.isEmpty, let error = model.errorMessage {
-                    FeedRetryRow(message: error) { await model.load() }
-                }
-
-                // Both orders page the same way: each new page arrives shuffled in Shuffled.
-                if model.nextCursor != nil {
-                    if let error = model.paginationErrorMessage {
-                        FeedRetryRow(message: error) { await model.loadNextPage() }
-                    } else {
+                if let error = readError, !tweets.isEmpty {
+                    FeedRetryRow(message: error) { await retry() }
+                } else if !tweets.isEmpty, tweets.count == visible.count {
+                    if limit < ids.count {
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                            .listRowSeparator(.hidden)
-                            .task(id: model.pageID) { await model.loadNextPage() }
+                            .task(id: limit) { limit += 40 }
+                    } else if let error = model.errorMessage {
+                        FeedRetryRow(message: error) { await model.retry() }
+                    } else if order == .recent && !model.complete && !model.isBuilding {
+                        if model.started {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                                .task(id: model.nextCursor) { await model.loadNextPage() }
+                        } else {
+                            Button("Load Older Saved Posts") { Task { await model.loadNextPage() } }
+                                .disabled(model.isLoading)
+                        }
                     }
                 }
             }
@@ -36,45 +53,71 @@ struct SavedPostsView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    // Stays enabled signed out, since it also leads to Settings.
-                    SavedPostsOrderMenu(order: $order) { shuffleAgain(proxy) }
+                    SavedPostsOrderMenu(order: $order, onShuffle: shuffle)
                 }
             }
-            .refreshable { await model.load() }
-            // Runs on first appearance and on signing in or out, never on switching accounts.
-            .task(id: session.isAuthenticated) { await model.loadIfNeeded() }
+            .refreshable { await model.refresh() }
+            .task { await model.loadIfNeeded() }
+            .onChange(of: order) { _, newOrder in
+                if newOrder == .shuffled { shuffle() }
+                else {
+                    limit = 40
+                    scrollToFirst = true
+                }
+            }
+            .onChange(of: model.ids) { _, updated in
+                guard order == .shuffled else { return }
+                // Keep displayed rows stable and mix new history into the entire unread tail.
+                let shown = shuffled.prefix(tweets.count).filter(model.contains)
+                let known = Set(shown)
+                shuffled = shown + updated.filter { !known.contains($0) }.shuffled()
+            }
+            .task(id: Page(ids: visible, revision: model.contentRevision)) {
+                await display(visible)
+                if !Task.isCancelled, scrollToFirst, let first = tweets.first {
+                    scrollToFirst = false
+                    proxy.scrollTo(first.id, anchor: .top)
+                }
+            }
             .overlay {
-                SavedPostsStatusView(model: model, isEmpty: tweets.isEmpty,
-                                     signIn: signIn, retry: retry)
+                SavedPostsStatusView(model: model, isEmpty: tweets.isEmpty, readError: readError,
+                                     signIn: { showingSignIn = true }, retry: { Task { await retry() } })
             }
             .sheet(isPresented: $showingSignIn) { SignInView() }
         }
     }
 
-    /// Reshuffles the loaded posts and starts again from the top.
-    private func shuffleAgain(_ proxy: ScrollViewProxy) {
-        model.shuffle()
-        if let first = model.shuffledTweets.first {
-            proxy.scrollTo(first.id, anchor: .top)
-        }
+    private func shuffle() {
+        shuffled = model.ids.shuffled()
+        limit = 40
+        scrollToFirst = true
     }
 
-    private func signIn() {
-        showingSignIn = true
-    }
-
-    private func retry() {
-        Task {
-            if model.paginationErrorMessage != nil, model.hasLoaded {
-                await model.loadNextPage()
-            } else {
-                await model.load()
+    private func display(_ visible: [Int]) async {
+        do {
+            let revision = model.contentRevision
+            let cached = revision == loadedRevision ? tweets : []
+            var loaded = Dictionary(uniqueKeysWithValues: cached.map { ($0.id, $0) })
+            let missing = visible.filter { loaded[$0] == nil }
+            if !missing.isEmpty {
+                for post in try await model.read(missing) { loaded[post.id] = post }
             }
+            guard !Task.isCancelled else { return }
+            loadedRevision = revision
+            tweets = visible.compactMap { loaded[$0] }
+            readError = nil
+        } catch {
+            if !Task.isCancelled { readError = error.localizedDescription }
         }
+    }
+
+    private func retry() async {
+        if readError != nil { await display(Array(ids.prefix(limit))) }
+        else { await model.retry() }
     }
 }
 
 #Preview {
-    NavigationStack { SavedPostsView() }
+    NavigationStack { SavedPostsView(model: XBookmarkStore.shared.savedPosts) }
         .environment(NavigationPathManager())
 }

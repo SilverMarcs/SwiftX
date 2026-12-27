@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - User
-struct User: Codable, Hashable {
+nonisolated struct User: Codable, Hashable {
     static func == (lhs: User, rhs: User) -> Bool {
         lhs.id == rhs.id
     }
@@ -36,7 +36,7 @@ struct User: Codable, Hashable {
 }
 
 // MARK: - MentionedUser
-struct MentionedUser: Codable, Hashable {
+nonisolated struct MentionedUser: Codable, Hashable {
     let id: Int
     let username: String
     let displayname: String

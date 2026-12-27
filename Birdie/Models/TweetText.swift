@@ -2,7 +2,7 @@ import Foundation
 
 /// A post's text the way X shows it: links by their short display form, mentions, hashtags
 /// and cashtags tappable, and the t.co links for attached media and quotes left out.
-struct TweetText: Codable, Hashable {
+nonisolated struct TweetText: Codable, Hashable {
     enum Run: Codable, Hashable {
         case text(String)
         case link(display: String, url: String)
@@ -32,7 +32,7 @@ extension TweetText {
         var isReply = false
     }
 
-    init(_ raw: String, entities: Entities = Entities()) {
+    @MainActor init(_ raw: String, entities: Entities = Entities()) {
         var text = raw
         var replyingTo: [MentionedUser] = []
         let mentions = Dictionary(entities.mentions.map { ($0.username.lowercased(), $0) }) { first, _ in first }

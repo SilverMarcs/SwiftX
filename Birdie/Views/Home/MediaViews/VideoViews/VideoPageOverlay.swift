@@ -3,20 +3,18 @@ import SwiftMediaViewer
 
 /// Birdie's content over each page of the full-screen video viewer: a Save button,
 /// shown with the controls just above the scrubber.
-///
-/// Saving only updates the post's saved state; the Saved tab's list itself
-/// changes on its next refresh.
 struct VideoPageOverlay: View {
     let page: SMVVideoPageContext
+    let post: Tweet
     private var bookmarks: XBookmarkStore { .shared }
 
     var body: some View {
         Group {
-            if page.isShowingControls, let postID = Int(page.item.id) {
-                let isSaved = bookmarks.isBookmarked(id: postID)
+            if page.isShowingControls {
+                let isSaved = bookmarks.isBookmarked(post)
                 Button(isSaved ? "Unsave Post" : "Save Post",
                        systemImage: isSaved ? "bookmark.fill" : "bookmark") {
-                    Task { try? await bookmarks.toggle(id: postID) }
+                    Task { try? await bookmarks.toggle(post) }
                 }
                 .labelStyle(.iconOnly)
                 .contentTransition(.symbolEffect(.replace))
@@ -25,7 +23,7 @@ struct VideoPageOverlay: View {
                 .controlSize(.large)
                 // Dark glass in light mode too, over the video's black backdrop.
                 .environment(\.colorScheme, .dark)
-                .disabled(bookmarks.isPending(postID) || !XSessionStore.shared.isAuthenticated)
+                .disabled(bookmarks.isPending(post.id) || !XSessionStore.shared.isAuthenticated)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .transition(.opacity)
             }

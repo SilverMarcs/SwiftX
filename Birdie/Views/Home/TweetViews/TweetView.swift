@@ -41,6 +41,7 @@ struct TweetView: View {
                 .buttonStyle(.plain)
             }
         }
+        .environment(\.timelineRowID, tweet.id)
         .contentShape(.rect)
         .textSelection(.enabled)
     }

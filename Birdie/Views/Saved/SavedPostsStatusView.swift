@@ -4,6 +4,7 @@ import SwiftUI
 struct SavedPostsStatusView: View {
     let model: SavedPostsStore
     let isEmpty: Bool
+    let readError: String?
     let signIn: () -> Void
     let retry: () -> Void
 
@@ -18,10 +19,7 @@ struct SavedPostsStatusView: View {
                     .buttonStyle(.borderedProminent)
             }
         } else if isEmpty {
-            if model.isLoading || model.isLoadingMore
-                || (model.nextCursor != nil && model.paginationErrorMessage == nil) {
-                UniversalProgressView()
-            } else if let error = model.errorMessage ?? model.paginationErrorMessage {
+            if let error = readError ?? model.errorMessage {
                 ContentUnavailableView {
                     Label("Couldn't Load Saved Posts", systemImage: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
                 } description: {
@@ -29,9 +27,13 @@ struct SavedPostsStatusView: View {
                 } actions: {
                     Button("Try Again", systemImage: "arrow.clockwise", action: retry)
                 }
-            } else if model.hasLoaded {
+            } else if model.isLoading || !model.ids.isEmpty {
+                UniversalProgressView()
+            } else if model.complete {
                 ContentUnavailableView("No Saved Posts", systemImage: "bookmark",
                                        description: Text("Posts you bookmark on X or in Birdie appear here."))
+            } else if model.started {
+                Button("Load Older Saved Posts") { Task { await model.loadNextPage() } }
             }
         }
     }

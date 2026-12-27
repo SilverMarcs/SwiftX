@@ -7,7 +7,10 @@ import WebKit
 final class XSessionStore {
     static let shared = XSessionStore()
 
-    private var collection: XSessionCollection
+    private var collection: XSessionCollection {
+        didSet { updateBookmarks() }
+    }
+    private(set) var bookmarks = XBookmarkStore(accountID: nil)
     @ObservationIgnored private let defaults = UserDefaults.standard
     private(set) var isSigningOut = false
 
@@ -33,7 +36,15 @@ final class XSessionStore {
         if !collection.records.contains(where: { $0.account.id == collection.activeAccountID }) {
             collection.activeAccountID = collection.records.first?.account.id
         }
+        updateBookmarks()
         Self.removeLegacyWebsiteData()
+    }
+
+    private func updateBookmarks() {
+        let id = account?.id
+        guard bookmarks.accountID != id else { return }
+        bookmarks.savedPosts.invalidate()
+        bookmarks = XBookmarkStore(accountID: id)
     }
 
     var accounts: [XAccount] { collection.records.map(\.account) }
@@ -69,8 +80,8 @@ final class XSessionStore {
         for key in ["x.listId", "x.userAgent"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
-    /// Only changes which account later requests use. Nothing on screen reloads;
-    /// each list keeps what it shows until it's refreshed.
+    /// The local Saved library follows the account immediately. Other timelines
+    /// keep their current rows until refreshed.
     func switchAccount(to accountID: Int) throws {
         guard !isSigningOut,
               let record = collection.records.first(where: { $0.account.id == accountID }),
@@ -93,6 +104,7 @@ final class XSessionStore {
         try Self.save(updated)
         clearExpiration(accountID: accountID)
         collection = updated
+        SavedPostsDisk(accountID: accountID).remove()
     }
 
     /// Marks an account signed out after X rejected these credentials. A newer sign-in is kept.

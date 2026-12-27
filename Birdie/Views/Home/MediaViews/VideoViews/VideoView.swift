@@ -1,13 +1,25 @@
 import SwiftUI
 import SwiftMediaViewer
 
+extension EnvironmentValues {
+    @Entry var savedVideoOrder: [Int]? = nil
+    @Entry var timelineRowID: Int? = nil
+}
+
 struct VideoView: View {
+    @Environment(\.savedVideoOrder) private var savedVideoOrder
+    @Environment(\.timelineRowID) private var timelineRowID
     @AppStorage("autoplay") var autoplay: Bool = true
     @AppStorage("muteOnPlay") var muteOnPlay: Bool = true
 
     let video: Video
     let tweet: any TweetContentProtocol
     @State private var showVideo = false
+    @State private var viewer = Viewer()
+
+    private final class Viewer {
+        weak var feed: ImmersiveVideoFeed?
+    }
 
     var body: some View {
         Group {
@@ -21,7 +33,10 @@ struct VideoView: View {
                          autoplayDelay: showVideo ? .zero : .milliseconds(300),
                          muteOnPlay: muteOnPlay,
                          viewer: .custom(itemID: String(tweet.id), scrubber: .withControls, feed: makeFeed) { page in
-                             VideoPageOverlay(page: page)
+                             if let id = Int(page.item.id),
+                                let post = id == tweet.id ? tweet.savedPost : viewer.feed?.posts[id] {
+                                 VideoPageOverlay(page: page, post: post)
+                             }
                          })
             } else {
                 Button(action: play) {
@@ -60,8 +75,12 @@ struct VideoView: View {
 
     /// Called each time the full-screen viewer opens.
     private func makeFeed() -> any SMVVideoFeed {
-        // The overlay looks the post up by ID, so keep what this payload knows.
-        XBookmarkStore.shared.recordKnownState(of: tweet)
-        return ImmersiveVideoFeed(pinnedTweetID: tweet.id, initialVideoURL: video.playbackURL)
+        if let feed = viewer.feed { return feed }
+        let feed = ImmersiveVideoFeed(pinnedTweetID: tweet.id, initialVideoURL: video.playbackURL)
+        if let savedVideoOrder {
+            feed.useSavedPosts(savedVideoOrder, startingAt: timelineRowID ?? tweet.id)
+        }
+        viewer.feed = feed
+        return feed
     }
 }

@@ -35,9 +35,6 @@ struct ContentView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         #endif
         .tabViewSearchActivation(.searchTabSelection)
-        .task(id: XSessionStore.shared.activeAccountID) {
-            await XBookmarkStore.shared.primeIfNeeded()
-        }
         .environment(\.openURL, OpenURLAction { url in
             if isYouTubeURL(url) {
                 return .systemAction(prefersInApp: false) // Open in YouTube app

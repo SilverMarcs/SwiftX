@@ -22,6 +22,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             XAccountSettingsView()
+            SavedPostsSettingsView()
             VideoPlaybackSettingsView()
             ImageCacheSettingsView()
             // SupportSettingsView()

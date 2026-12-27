@@ -8,26 +8,26 @@
 import Foundation
 
 // MARK: - Link
-struct Link: Codable, Hashable {
+nonisolated struct Link: Codable, Hashable {
     let url: String
     let text: String?
     let tcourl: String?
 }
 
 // MARK: - Media
-struct Media: Codable {
+nonisolated struct Media: Codable {
     let photos: [Photo]?
     let videos: [Video]?
     let animated: [AnimatedMedia]?
 }
 
 // MARK: - Photo
-struct Photo: Codable {
+nonisolated struct Photo: Codable {
     let url: String
 }
 
 // MARK: - Video
-struct Video: Codable {
+nonisolated struct Video: Codable {
     let thumbnailUrl: String
     let variants: [VideoVariant]
     let duration: Int
@@ -37,20 +37,20 @@ struct Video: Codable {
 }
 
 // MARK: - VideoVariant
-struct VideoVariant: Codable {
+nonisolated struct VideoVariant: Codable {
     let contentType: String
     let bitrate: Int?
     let url: String
 }
 
 // MARK: - AnimatedMedia
-struct AnimatedMedia: Codable {
+nonisolated struct AnimatedMedia: Codable {
     let thumbnailUrl: String
     let videoUrl: String
 }
 
 // MARK: - Place
-struct Place: Codable {
+nonisolated struct Place: Codable {
     let id: String
     let fullName: String
     let name: String
@@ -60,7 +60,7 @@ struct Place: Codable {
 }
 
 // MARK: - InReplyToUser
-struct InReplyToUser: Codable {
+nonisolated struct InReplyToUser: Codable {
     let id: Int
     let username: String
     let displayname: String
@@ -68,7 +68,7 @@ struct InReplyToUser: Codable {
 
 // MARK: - Card
 /// A link preview from X's own card data, sized before its image loads.
-struct Card: Codable, Hashable {
+nonisolated struct Card: Codable, Hashable {
     /// Where a tap goes.
     let url: String
     let title: String?

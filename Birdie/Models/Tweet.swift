@@ -45,7 +45,7 @@ enum TweetDateParser {
 }
 
 // MARK: - Tweet
-struct Retweet: Codable, Hashable, Identifiable {
+nonisolated struct Retweet: Codable, Hashable, Identifiable {
     static func == (lhs: Retweet, rhs: Retweet) -> Bool {
         lhs.id == rhs.id
     }
@@ -82,7 +82,7 @@ struct Retweet: Codable, Hashable, Identifiable {
     }
 }
 
-struct Tweet: Hashable, Codable, Identifiable {
+nonisolated struct Tweet: Hashable, Codable, Identifiable {
     static func == (lhs: Tweet, rhs: Tweet) -> Bool {
         lhs.id == rhs.id
     }
@@ -150,6 +150,7 @@ struct Tweet: Hashable, Codable, Identifiable {
 
 // Protocol to unify Tweet and Retweet data access
 protocol TweetContentProtocol {
+    var savedPost: Tweet { get }
     var id: Int { get }
     var isBookmarked: Bool? { get }
     var user: User { get }
@@ -163,8 +164,10 @@ protocol TweetContentProtocol {
     var twitterWebUrl: URL? { get }
 }
 
-// Extend Tweet to conform to the protocol
-extension Tweet: TweetContentProtocol {}
+extension Tweet: TweetContentProtocol {
+    var savedPost: Tweet { self }
+}
 
-// Extend Retweet to conform to the protocol
-extension Retweet: TweetContentProtocol {}
+extension Retweet: TweetContentProtocol {
+    var savedPost: Tweet { Tweet(from: self) }
+}
