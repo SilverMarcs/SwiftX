@@ -58,7 +58,7 @@ struct XClient {
         else { variables["requestContext"] = "launch" }
         let seen = XSeenPosts.shared.pending()
         if !seen.isEmpty { variables["seenTweetIds"] = seen }
-        let page = try XTimelineResponse(json: await perform(operation, variables: variables)).page
+        let page = try await XTimelineResponse.page(from: perform(operation, variables: variables))
         XSeenPosts.shared.remove(seen)
         return page
     }
@@ -95,7 +95,7 @@ struct XClient {
             "withVoice": true, "withV2Timeline": true, "sortByMostLiked": false, "cursor": NSNull()
         ]
         if let username { variables["screenName"] = username }
-        return try XTimelineResponse(json: await perform("UserTweets", variables: variables)).tweets
+        return try await XTimelineResponse.page(from: perform("UserTweets", variables: variables)).tweets
     }
 
     func fetchReplies(tweetID: Int) async throws -> [Tweet] {
@@ -103,7 +103,7 @@ struct XClient {
             "focalTweetId": String(tweetID), "referrer": "tweet", "withFocalTweet": true,
             "cursor": NSNull(), "rankingMode": "Relevance"
         ])
-        return try XTimelineResponse(json: json).tweets.filter { $0.inReplyToTweetId == tweetID }
+        return try await XTimelineResponse.page(from: json).tweets.filter { $0.inReplyToTweetId == tweetID }
     }
 
     func searchTweets(query: String, cursor: String? = nil) async throws -> XTimelinePage {
@@ -184,7 +184,7 @@ struct XClient {
             let (body, response) = try await session.data(for: request)
             try Task.checkCancellation()
             guard let response = response as? HTTPURLResponse else { throw XClientError.invalidResponse }
-            let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            let json = await Self.decode(body)
             let codes = (json?["errors"] as? [[String: Any]] ?? []).compactMap { $0["code"] as? Int }
             if response.statusCode == 401 || codes.contains(where: [32, 89, 215, 239].contains) {
                 if let accountID { sessionStore.expire(accountID: accountID, credentials: credentials) }
@@ -209,5 +209,11 @@ struct XClient {
             return json
         }
         throw XClientError.invalidResponse
+    }
+
+    /// Decodes a response away from the main actor; a timeline page is hundreds of kilobytes.
+    @concurrent
+    private static func decode(_ body: Data) async -> sending [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
     }
 }

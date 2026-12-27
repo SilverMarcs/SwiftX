@@ -20,7 +20,7 @@ nonisolated struct TweetText: Codable, Hashable {
     var isEmpty: Bool { runs.isEmpty }
 }
 
-extension TweetText {
+nonisolated extension TweetText {
     /// What the parser knows about a post's text.
     struct Entities {
         var links: [Link] = []
@@ -32,7 +32,7 @@ extension TweetText {
         var isReply = false
     }
 
-    @MainActor init(_ raw: String, entities: Entities = Entities()) {
+    init(_ raw: String, entities: Entities = Entities()) {
         var text = raw
         var replyingTo: [MentionedUser] = []
         let mentions = Dictionary(entities.mentions.map { ($0.username.lowercased(), $0) }) { first, _ in first }

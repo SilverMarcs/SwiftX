@@ -7,14 +7,15 @@
 
 import Foundation
 
-enum TweetDateParser {
-    static let isoFormatter: ISO8601DateFormatter = {
+nonisolated enum TweetDateParser {
+    // Date formatters are thread-safe, so posts can be parsed off the main actor.
+    nonisolated(unsafe) static let isoFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter
     }()
 
-    static let isoFractionalFormatter: ISO8601DateFormatter = {
+    nonisolated(unsafe) static let isoFractionalFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter

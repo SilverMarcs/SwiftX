@@ -5,7 +5,7 @@ extension XClient {
     func fetchBookmarks(cursor: String? = nil) async throws -> XTimelinePage {
         // X serves about 20 posts per page regardless of a larger count.
         let variables: [String: Any] = ["count": 20, "cursor": cursor ?? NSNull()]
-        return try XTimelineResponse(json: await perform("BookmarkTimeline", variables: variables)).page
+        return try await XTimelineResponse.page(from: perform("BookmarkTimeline", variables: variables))
     }
 
     func setBookmarked(tweetID: Int, bookmarked: Bool) async throws {
