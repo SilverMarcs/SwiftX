@@ -28,11 +28,13 @@ nonisolated struct SavedPostsIndex: Codable {
     mutating func merge(_ incoming: [Int], after cursor: String?, next: String?) {
         let page = Set(incoming)
         local.removeAll { page.contains($0) }
-        if (!history.isEmpty && cursor == nil) || refreshCursor != nil {
-            let overlaps = history.contains(where: page.contains)
+        if (cursor == nil && started) || refreshCursor != nil {
+            // The last known post may have been unsaved. Its page boundary
+            // still tells us where to resume the older backfill.
+            let reachedHistory = next == olderCursor || history.contains(where: page.contains)
             let previous = Set(newer)
             newer.append(contentsOf: incoming.filter { !previous.contains($0) })
-            refreshCursor = overlaps ? nil : next
+            refreshCursor = reachedHistory ? nil : next
             if refreshCursor == nil {
                 let seen = Set(newer)
                 history = newer + history.filter { !seen.contains($0) }
