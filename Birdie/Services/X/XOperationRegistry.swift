@@ -12,7 +12,12 @@ final class XOperationRegistry {
     private var failedRefreshes: [String: Date] = [:]
     private var refreshTask: Task<Set<String>, Never>?
     private var requestedNames = Set<String>()
+    /// Names only a background warm-up asked for. Their failures leave no back-off behind.
+    private var warmUpNames = Set<String>()
+    /// A warm-up runs at most hourly per name, whatever its outcome.
+    private var warmUpAttempts: [String: Date] = [:]
     private var deadline = Date.distantPast
+    private var visitLimit = 8
     private var lastFailedRefresh: Date?
 
     private init() {
@@ -66,21 +71,34 @@ final class XOperationRegistry {
     }
 
     /// Writes discover metadata before sending once; discovery never performs the write itself.
-    func refresh(for name: String, force: Bool = false) async {
+    /// A background warm-up does the same discovery early, but its failure never delays a later refresh.
+    func refresh(for name: String, force: Bool = false, inBackground: Bool = false) async {
         guard !Task.isCancelled, let definition = XOperationCatalog.definition(named: name) else { return }
         let key = definition.canonicalName
         let currentTime = Date.now
         guard force || (successfulRefreshes[key].map({ currentTime.timeIntervalSince($0) >= 3_600 }) ?? true) else { return }
         guard failedRefreshes[key].map({ currentTime.timeIntervalSince($0) >= 60 }) ?? true,
               lastFailedRefresh.map({ currentTime.timeIntervalSince($0) >= 60 }) ?? true else { return }
+        if inBackground {
+            guard warmUpAttempts[key].map({ currentTime.timeIntervalSince($0) >= 3_600 }) ?? true else { return }
+            warmUpAttempts[key] = currentTime
+        }
         // An explicit failed-read refresh may replace the metadata captured during login.
         if force { observedNames.remove(key) }
+        let joinsWarmUp = refreshTask != nil && requestedNames.isSubset(of: warmUpNames)
+        if !inBackground { warmUpNames.remove(key) } else if !requestedNames.contains(key) { warmUpNames.insert(key) }
         requestedNames.insert(key)
         if let task = refreshTask {
+            if joinsWarmUp && !inBackground {
+                // A request that joins a warm-up keeps the time and fetches it would have had alone.
+                deadline = currentTime.addingTimeInterval(4)
+                visitLimit += 8
+            }
             _ = await task.value
             return
         }
         deadline = currentTime.addingTimeInterval(4)
+        visitLimit = 8
         let task = Task { @MainActor [self] in
             let found = await discover()
             let finishedAt = Date.now
@@ -88,7 +106,7 @@ final class XOperationRegistry {
                 if found.contains(requested) {
                     successfulRefreshes[requested] = finishedAt
                     failedRefreshes[requested] = nil
-                } else {
+                } else if !warmUpNames.contains(requested) {
                     failedRefreshes[requested] = finishedAt
                 }
             }
@@ -96,9 +114,14 @@ final class XOperationRegistry {
                 successfulRefreshes[discovered] = finishedAt
                 failedRefreshes[discovered] = nil
             }
-            if found.isEmpty { lastFailedRefresh = finishedAt } else { save() }
+            if found.isEmpty && !requestedNames.isSubset(of: warmUpNames) {
+                lastFailedRefresh = finishedAt
+            } else if !found.isEmpty {
+                save()
+            }
             refreshTask = nil
             requestedNames = []
+            warmUpNames = []
             return found
         }
         refreshTask = task
@@ -111,7 +134,7 @@ final class XOperationRegistry {
         var pending = Self.assetURLs(in: html, relativeTo: root, requestedNames: requestedNames)
         var visited = Set<URL>()
         var found = Set<String>()
-        while !pending.isEmpty && visited.count < 8 && Date.now < deadline {
+        while !pending.isEmpty && visited.count < visitLimit && Date.now < deadline {
             guard !Task.isCancelled else { break }
             let prefixes = XOperationCatalog.assetPrefixes(for: requestedNames)
             pending.sort { Self.priority($0, prefixes: prefixes) < Self.priority($1, prefixes: prefixes) }

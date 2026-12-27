@@ -120,8 +120,7 @@ struct XClient {
 
     func setFollowing(userID: Int, following: Bool, username: String? = nil) async throws -> XRelationship {
         guard userID != sessionStore.account?.id else { throw XClientError.apiError }
-        let json = try await perform(following ? "followUserMutation" : "unfollowUserMutation",
-                                     variables: ["targetUserId": String(userID)])
+        let json = try await perform(Self.followOperation(following), variables: ["targetUserId": String(userID)])
         let field = following ? "follow_user" : "unfollow_user"
         let expected = following ? "FollowSuccessResult" : "UnfollowSuccessResult"
         guard let result = (json["data"] as? [String: Any])?[field] as? [String: Any],
@@ -130,6 +129,20 @@ struct XClient {
         // Protected accounts may return a request instead of an immediate follow.
         let relationship = try await fetchProfile(userID: userID, username: username).relationship
         return relationship
+    }
+
+    /// Warms a write's metadata in the background, so the tap doesn't wait for discovery.
+    func prepareFollowing(_ following: Bool) { prepareWrite(Self.followOperation(following)) }
+
+    func prepareReply() { prepareWrite("createTweetMutation") }
+
+    private func prepareWrite(_ name: String) {
+        guard sessionStore.isAuthenticated else { return }
+        Task { await registry.refresh(for: name, inBackground: true) }
+    }
+
+    private static func followOperation(_ following: Bool) -> String {
+        following ? "followUserMutation" : "unfollowUserMutation"
     }
 
     /// Posts a text reply and returns the new post's ID. A write is never replayed.
