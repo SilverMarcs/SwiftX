@@ -21,37 +21,6 @@
               0
             ]
           }
-        },
-        {
-          "blend-mode" : "normal",
-          "glass" : true,
-          "hidden" : true,
-          "image-name" : "pngwing.com.png",
-          "name" : "pngwing.com",
-          "position" : {
-            "scale" : 0.17,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
-        },
-        {
-          "blend-mode" : "normal",
-          "fill" : {
-            "solid" : "extended-gray:1.00000,1.00000"
-          },
-          "glass" : true,
-          "hidden" : true,
-          "image-name" : "pngwing.com.png",
-          "name" : "pngwing.com",
-          "position" : {
-            "scale" : 0.17,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
         }
       ],
       "lighting" : "individual",
