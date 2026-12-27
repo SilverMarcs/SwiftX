@@ -13,7 +13,6 @@ nonisolated extension String {
         var result = self
         
         let entities: [(String, String)] = [
-            ("&amp;", "&"),
             ("&lt;", "<"),
             ("&gt;", ">"),
             ("&quot;", "\""),
@@ -25,7 +24,9 @@ nonisolated extension String {
             ("&#34;", "\""),
             ("&#60;", "<"),
             ("&#62;", ">"),
+            // Ampersands go last so an escaped entity such as `&amp;lt;` decodes to `&lt;`, not `<`.
             ("&#38;", "&"),
+            ("&amp;", "&"),
         ]
         
         for (entity, replacement) in entities {
