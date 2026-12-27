@@ -58,8 +58,13 @@ final class XProfileStore {
         tweetsErrorMessage = nil
         defer { if requestID == id { isLoading = false } }
 
+        // Posts need only the ID and username, so both requests run at once.
+        let user = user
+        async let fetchedProfile = XClient.shared.fetchProfile(userID: user.id, username: user.username)
+        async let fetchedTweets = XClient.shared.fetchUserTweets(userID: user.id, username: user.username)
+
         do {
-            let profile = try await XClient.shared.fetchProfile(userID: user.id, username: user.username)
+            let profile = try await fetchedProfile
             guard isCurrent(id) else { return }
             self.profile = profile
             relationship = profile.relationship
@@ -72,7 +77,7 @@ final class XProfileStore {
         }
 
         do {
-            let result = try await XClient.shared.fetchUserTweets(userID: user.id, username: user.username)
+            let result = try await fetchedTweets
             guard isCurrent(id) else { return }
             tweets = result
         } catch {
