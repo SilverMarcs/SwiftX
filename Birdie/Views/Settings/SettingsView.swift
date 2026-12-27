@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftMediaViewer
 
 #if os(iOS)
 private enum SettingsRoute: Hashable {
@@ -24,7 +25,9 @@ struct SettingsView: View {
             XAccountSettingsView()
             SavedPostsSettingsView()
             VideoPlaybackSettingsView()
-            ImageCacheSettingsView()
+            Section("Images") {
+                CacheManagerView()
+            }
             // SupportSettingsView()
             #if os(iOS)
             if showAppIconPicker && AppIconStore.supportsAlternateIcons {
