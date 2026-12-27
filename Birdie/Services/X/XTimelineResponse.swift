@@ -56,7 +56,7 @@ struct XTimelineResponse {
 
         let normalized = XPayloadNormalizer.normalize(["selected": selected]) as? [String: Any] ?? [:]
         let parsed = Dictionary(
-            XPostParser.parseTweets(from: normalized).map { ($0.id, $0) },
+            XPostParser.parseTweets(from: normalized, only: Set(ids.map(String.init))).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         var seen = Set<Int>()
