@@ -1,6 +1,6 @@
 import Foundation
 
-struct XPostParser {
+nonisolated struct XPostParser {
     struct OldRepresentation {
         let tweets: [String: [String: Any]]
         let users: [String: [String: Any]]
@@ -495,7 +495,7 @@ struct XPostParser {
     }
 }
 
-extension XPostParser {
+nonisolated extension XPostParser {
     /// A video's width divided by its height, from `original_info` or `video_info.aspect_ratio`.
     static func aspectRatio(of entry: [String: Any]) -> Double? {
         func ratio(_ width: Any?, _ height: Any?) -> Double? {
@@ -515,7 +515,7 @@ extension XPostParser {
     }
 }
 
-private struct TweetPayload {
+nonisolated private struct TweetPayload {
     let id: Int
     let url: String
     let date: Date
@@ -542,7 +542,7 @@ private struct TweetPayload {
     let isBookmarked: Bool?
 }
 
-private extension Tweet {
+nonisolated private extension Tweet {
     init(from payload: TweetPayload) {
         self.id = payload.id
         self.url = payload.url
@@ -571,7 +571,7 @@ private extension Tweet {
     }
 }
 
-private extension Retweet {
+nonisolated private extension Retweet {
     init(from tweet: Tweet) {
         self.id = tweet.id
         self.url = tweet.url
@@ -623,7 +623,7 @@ private extension Retweet {
     }
 }
 
-private extension Link {
+nonisolated private extension Link {
     init?(_ obj: [String: Any]) {
         guard let expanded = obj["expanded_url"] as? String ?? obj["url"] as? String else {
             return nil

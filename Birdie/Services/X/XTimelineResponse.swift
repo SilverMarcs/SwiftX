@@ -2,11 +2,28 @@ import Foundation
 
 /// Selects only explicit timeline rows before decoding their payloads. Nested quotes and
 /// reposts stay attached to their row, and never become extra rows by recursive discovery.
-struct XTimelineResponse {
+nonisolated struct XTimelineResponse {
     let page: XTimelinePage
 
     var tweets: [Tweet] { page.tweets }
     var nextCursor: String? { page.nextCursor }
+
+    /// Parses away from the main actor. A page walks hundreds of kilobytes of JSON, which
+    /// took tens of milliseconds on the main thread and stalled scrolling as each page landed.
+    static func page(from json: [String: Any]) async throws -> XTimelinePage {
+        try await parse(Payload(json: json))
+    }
+
+    /// JSONSerialization's output, which nothing mutates after decoding, so it can be read
+    /// from another thread while the caller still holds it.
+    private struct Payload: @unchecked Sendable {
+        let json: [String: Any]
+    }
+
+    @concurrent
+    private static func parse(_ payload: Payload) async throws -> XTimelinePage {
+        try XTimelineResponse(json: payload.json).page
+    }
 
     init(json: [String: Any]) throws {
         if let errors = json["errors"] as? [Any], !errors.isEmpty {

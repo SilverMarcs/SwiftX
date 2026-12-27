@@ -1,7 +1,7 @@
 import Foundation
 
 /// Maps current X web payloads into the common leaf parser while preserving nested posts.
-enum XPayloadNormalizer {
+nonisolated enum XPayloadNormalizer {
     private static func result(in item: [String: Any], key: String) -> [String: Any]? {
         (item[key] as? [String: Any])?["result"] as? [String: Any]
     }

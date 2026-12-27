@@ -7,7 +7,7 @@
 
 import Foundation
 
-extension String {
+nonisolated extension String {
     /// Decodes HTML entities in a string (e.g., &amp; -> &, &lt; -> <)
     func decodingHTMLEntities() -> String {
         var result = self

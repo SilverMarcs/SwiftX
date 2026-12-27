@@ -11,6 +11,6 @@ extension XClient {
             "pageName": pageName,
             "cursor": cursor ?? NSNull()
         ]
-        return try XTimelineResponse(json: await perform("immersiveTimelineQuery", variables: variables)).page
+        return try await XTimelineResponse.page(from: perform("immersiveTimelineQuery", variables: variables))
     }
 }
