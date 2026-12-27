@@ -80,7 +80,7 @@ enum TweetDateParser {
               let monthIndex = monthNames.firstIndex(where: { matches($0, at: 4) }),
               let day = number(bytes, 8, 2), let hour = number(bytes, 11, 2), let minute = number(bytes, 14, 2),
               let second = number(bytes, 17, 2), let offsetHours = number(bytes, 21, 2),
-              let offsetMinutes = number(bytes, 23, 2), let year = number(bytes, 26, 4), offsetMinutes < 60
+              let offsetMinutes = number(bytes, 23, 2), let year = number(bytes, 26, 4), offsetHours < 24, offsetMinutes < 60
         else { return nil }
         let offset = (offsetHours * 3600 + offsetMinutes * 60) * (at(20, "-") ? -1 : 1)
         return date(year: year, month: monthIndex + 1, day: day, hour: hour, minute: minute, second: second, offset: offset)
