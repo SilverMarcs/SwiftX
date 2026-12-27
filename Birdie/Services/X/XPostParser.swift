@@ -6,13 +6,16 @@ struct XPostParser {
         let users: [String: [String: Any]]
     }
 
-    static func parseTweets(from json: [String: Any], limit: Int = -1) -> [Tweet] {
+    /// - Parameter only: The IDs of the posts wanted. Quoted and reposted posts are still parsed
+    ///   inside the posts that carry them, but aren't parsed a second time on their own.
+    static func parseTweets(from json: [String: Any], limit: Int = -1, only wanted: Set<String>? = nil) -> [Tweet] {
         let rep = toOldRepresentation(json)
         var results: [Tweet] = []
         var ids = Set<Int>()
 
-        for (_, value) in rep.tweets {
+        for (key, value) in rep.tweets {
             guard limit == -1 || results.count < limit else { break }
+            if let wanted, !wanted.contains(key) { continue }
             if let tweet = parseTweet(from: value, context: rep, visited: []) {
                 if !ids.contains(tweet.id) {
                     ids.insert(tweet.id)
