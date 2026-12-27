@@ -7,9 +7,6 @@ struct XSearchResponse {
     let nextCursor: String?
 
     init(json: [String: Any]) throws {
-        if let errors = json["errors"] as? [Any], !errors.isEmpty {
-            throw XClientError.apiError
-        }
         guard let data = json["data"] as? [String: Any],
               let search = data["search_by_raw_query"] as? [String: Any],
               let searchTimeline = search["search_timeline"] as? [String: Any],
@@ -38,11 +35,11 @@ struct XSearchResponse {
             }
             for item in items {
                 guard let itemContent = item["content"] as? [String: Any] else { continue }
-                if let result = Self.result(in: itemContent, key: "tweet_results"),
+                if let result = XPayloadNormalizer.result(in: itemContent, key: "tweet_results"),
                    let id = Self.resultID(result) {
                     tweetIDs.append(id)
                 }
-                if let result = Self.result(in: itemContent, key: "user_results"),
+                if let result = XPayloadNormalizer.result(in: itemContent, key: "user_results"),
                    let id = Self.resultID(result) {
                     userIDs.append(id)
                 }
@@ -60,10 +57,6 @@ struct XSearchResponse {
         guard tweetIDs.isEmpty || !tweets.isEmpty, userIDs.isEmpty || !users.isEmpty else {
             throw XClientError.invalidResponse
         }
-    }
-
-    private static func result(in item: [String: Any], key: String) -> [String: Any]? {
-        (item[key] as? [String: Any])?["result"] as? [String: Any]
     }
 
     private static func resultID(_ result: [String: Any]) -> Int? {

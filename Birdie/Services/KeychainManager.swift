@@ -9,9 +9,7 @@ final class KeychainManager {
     private init() {}
 
     func save(key: String, data: String) throws {
-        guard let keyData = data.data(using: .utf8) else {
-            throw XClientError.credentialStorage
-        }
+        let keyData = Data(data.utf8)
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

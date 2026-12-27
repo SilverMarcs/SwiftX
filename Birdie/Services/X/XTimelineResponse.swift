@@ -5,9 +5,6 @@ import Foundation
 nonisolated struct XTimelineResponse {
     let page: XTimelinePage
 
-    var tweets: [Tweet] { page.tweets }
-    var nextCursor: String? { page.nextCursor }
-
     /// Parses away from the main actor. A page walks hundreds of kilobytes of JSON, which
     /// took tens of milliseconds on the main thread and stalled scrolling as each page landed.
     static func page(from json: [String: Any]) async throws -> XTimelinePage {
@@ -26,9 +23,6 @@ nonisolated struct XTimelineResponse {
     }
 
     init(json: [String: Any]) throws {
-        if let errors = json["errors"] as? [Any], !errors.isEmpty {
-            throw XClientError.apiError
-        }
         guard let instructions = Self.instructions(in: json) else {
             throw XClientError.invalidResponse
         }
