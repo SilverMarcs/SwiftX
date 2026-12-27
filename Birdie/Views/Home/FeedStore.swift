@@ -18,7 +18,7 @@ final class FeedStore {
 
     /// Switching accounts keeps the loaded feed until pull to refresh.
     func loadIfNeeded(filter: FeedFilter, isAuthenticated: Bool) async {
-        guard tweets.isEmpty || self.filter != filter || !isAuthenticated else { return }
+        guard !hasLoaded || self.filter != filter || !isAuthenticated else { return }
         await load(filter: filter, isAuthenticated: isAuthenticated)
     }
 
