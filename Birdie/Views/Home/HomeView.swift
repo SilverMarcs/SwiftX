@@ -8,7 +8,7 @@ struct HomeView: View {
 
     var body: some View {
         List {
-            TweetItemsView(tweets: model.tweets, onAppear: XSeenPosts.shared.markSeen)
+            TweetItemsView(tweets: model.tweets, onAppear: tweetAppeared)
                 .frame(maxWidth: 800)
                 .frame(maxWidth: .infinity)
 
@@ -96,6 +96,15 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showingSignIn) { SignInView() }
+    }
+
+    /// Starts the next page 5 rows before the end so the footer spinner rarely shows.
+    /// FeedStore drops a page that lands after a refresh or filter change.
+    private func tweetAppeared(_ tweet: Tweet) {
+        XSeenPosts.shared.markSeen(tweet)
+        guard model.paginationErrorMessage == nil,
+              model.tweets.suffix(5).first?.id == tweet.id else { return }
+        Task { await model.loadNextPage() }
     }
 
     private func refresh() async {
