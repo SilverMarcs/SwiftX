@@ -65,7 +65,7 @@ struct UserDetailView: View {
         .listStyle(.plain)
         .navigationTitle(store.user.displayname)
         .toolbarTitleDisplayMode(.inline)
-        .task { await store.load() }
+        .task { await store.loadIfNeeded() }
         .refreshable { await store.load() }
     }
 }
