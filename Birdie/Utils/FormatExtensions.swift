@@ -12,7 +12,6 @@ extension String {
     func decodingHTMLEntities() -> String {
         var result = self
         
-        // Common HTML entities
         let entities: [(String, String)] = [
             ("&amp;", "&"),
             ("&lt;", "<"),

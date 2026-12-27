@@ -35,7 +35,6 @@ struct TweetDetailView: View {
                 Text("Replies")
                     .font(.title2)
                     .bold()
-//                    .padding(.vertical, 2)
                     .frame(maxWidth: 800, alignment: .leading)
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)

@@ -39,7 +39,9 @@ struct VideoView: View {
                              }
                          })
             } else {
-                Button(action: play) {
+                Button {
+                    showVideo = true
+                } label: {
                     CachedAsyncImage(url: URL(string: video.thumbnailUrl), targetSize: 600)
                         .scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,10 +69,6 @@ struct VideoView: View {
     private var displayAspectRatio: CGFloat {
         let ratio = video.aspectRatio ?? 16 / 9
         return min(max(ratio, 9 / 16), 3)
-    }
-
-    private func play() {
-        showVideo = true
     }
 
     /// Called each time the full-screen viewer opens.

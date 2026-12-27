@@ -43,8 +43,6 @@ struct SignInView: View {
         }
         #if os(macOS)
         .frame(minWidth: 480, idealWidth: 600, minHeight: 600, idealHeight: 720)
-        #else
-        .presentationDetents([.large])
         #endif
         .task { controller.start() }
         .onDisappear { controller.stop() }
