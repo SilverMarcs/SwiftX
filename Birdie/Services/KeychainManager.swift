@@ -31,7 +31,9 @@ final class KeychainManager {
         }
     }
 
-    func load(key: String) -> String? {
+    /// Returns nil only when no item exists. Any other failure, such as a locked
+    /// device before first unlock, throws so callers don't mistake it for "empty".
+    func load(key: String) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -43,8 +45,9 @@ final class KeychainManager {
         var dataTypeRef: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &dataTypeRef)
 
-        guard status == noErr, let data = dataTypeRef as? Data else {
-            return nil
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = dataTypeRef as? Data else {
+            throw XClientError.credentialStorage
         }
 
         return String(data: data, encoding: .utf8)

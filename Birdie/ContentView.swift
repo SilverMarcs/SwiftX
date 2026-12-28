@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         TabView {
             Tab("Feed", systemImage: "bird") {
@@ -45,6 +47,10 @@ struct ContentView: View {
             }
             return .systemAction(prefersInApp: true) // Other URLs open in-app
         })
+        .onChange(of: scenePhase) {
+            // A launch before first unlock can't read the Keychain; retry once the app is in use.
+            if scenePhase == .active { try? XSessionStore.shared.reloadIfUnreadable() }
+        }
 
     }
     private func isYouTubeURL(_ url: URL) -> Bool {

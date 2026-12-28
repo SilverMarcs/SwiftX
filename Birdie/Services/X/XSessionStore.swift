@@ -12,21 +12,49 @@ final class XSessionStore {
     private(set) var bookmarks = XBookmarkStore(accountID: nil)
     @ObservationIgnored private let defaults = UserDefaults.standard
     private(set) var isSigningOut = false
+    /// Keychain couldn't be read at launch. Until a read succeeds, nothing is saved:
+    /// saving the empty in-memory list would overwrite every stored account.
+    @ObservationIgnored private var storageUnreadable = false
 
     private static let keychainKey = "x.sessions.v2"
     private static let legacyKeychainKey = "x.session.v1"
     private static let expiredAccountsKey = "x.expiredAccountIDs"
 
     private init() {
-        if let saved: XSessionCollection = Self.load(key: Self.keychainKey) {
-            collection = saved
-        } else if let legacy: XSessionRecord = Self.load(key: Self.legacyKeychainKey) {
-            collection = XSessionCollection(records: [legacy], activeAccountID: legacy.account.id)
-            // Keep the original until the migration has been durably saved.
-            try? Self.save(collection)
-        } else {
+        do {
+            collection = try Self.loadCollection()
+        } catch {
             collection = XSessionCollection()
+            storageUnreadable = true
         }
+        normalizeCollection()
+        updateBookmarks()
+        Self.removeLegacyWebsiteData()
+    }
+
+    /// Retries a launch-time Keychain read that failed. Throws while it still fails.
+    func reloadIfUnreadable() throws {
+        guard storageUnreadable else { return }
+        let loaded = try Self.loadCollection()
+        storageUnreadable = false
+        collection = loaded
+        normalizeCollection()
+    }
+
+    private static func loadCollection() throws -> XSessionCollection {
+        if let saved: XSessionCollection = try load(key: keychainKey) {
+            return saved
+        }
+        if let legacy: XSessionRecord = try load(key: legacyKeychainKey) {
+            let migrated = XSessionCollection(records: [legacy], activeAccountID: legacy.account.id)
+            // Keep the original until the migration has been durably saved.
+            try? save(migrated)
+            return migrated
+        }
+        return XSessionCollection()
+    }
+
+    private func normalizeCollection() {
         for index in collection.records.indices {
             if expiredAccountIDs.contains(collection.records[index].account.id) {
                 collection.records[index].credentials = nil
@@ -35,8 +63,6 @@ final class XSessionStore {
         if !collection.records.contains(where: { $0.account.id == collection.activeAccountID }) {
             collection.activeAccountID = collection.records.first?.account.id
         }
-        updateBookmarks()
-        Self.removeLegacyWebsiteData()
     }
 
     private func updateBookmarks() {
@@ -62,6 +88,7 @@ final class XSessionStore {
 
     func signIn(account: XAccount, credentials: XCredentials, makeActive: Bool = true) throws {
         guard !isSigningOut, credentials.isValid else { throw XClientError.signedOut }
+        try reloadIfUnreadable()
         let record = XSessionRecord(account: account, credentials: credentials)
         var updated = collection
         if let index = updated.records.firstIndex(where: { $0.account.id == account.id }) {
@@ -82,6 +109,7 @@ final class XSessionStore {
     /// The local Saved library follows the account immediately. Other timelines
     /// keep their current rows until refreshed.
     func switchAccount(to accountID: Int) throws {
+        try reloadIfUnreadable()
         guard !isSigningOut,
               let record = collection.records.first(where: { $0.account.id == accountID }),
               record.credentials?.isValid == true else { throw XClientError.signedOut }
@@ -93,6 +121,7 @@ final class XSessionStore {
     }
 
     func removeAccount(id accountID: Int) throws {
+        try reloadIfUnreadable()
         var updated = collection
         updated.records.removeAll { $0.account.id == accountID }
         let removesActiveAccount = updated.activeAccountID == accountID
@@ -114,6 +143,7 @@ final class XSessionStore {
         let expired = expiredAccountIDs.union([accountID])
         defaults.set(Array(expired), forKey: Self.expiredAccountsKey)
         collection.records[index].credentials = nil
+        guard !storageUnreadable else { return }
         try? Self.save(collection)
     }
 
@@ -154,8 +184,9 @@ final class XSessionStore {
         KeychainManager.shared.delete(key: legacyKeychainKey)
     }
 
-    private static func load<Value: Decodable>(key: String) -> Value? {
-        guard let saved = KeychainManager.shared.load(key: key), let data = saved.data(using: .utf8) else { return nil }
+    /// Throws on a Keychain error. A missing or undecodable item is nil.
+    private static func load<Value: Decodable>(key: String) throws -> Value? {
+        guard let saved = try KeychainManager.shared.load(key: key), let data = saved.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)
     }
 }
