@@ -124,7 +124,15 @@ struct XClient {
               result["__typename"] as? String == expected else { throw XClientError.apiError }
         try Task.checkCancellation()
         // Protected accounts may return a request instead of an immediate follow.
-        return try await fetchProfile(userID: userID, username: username).relationship
+        do {
+            return try await fetchProfile(userID: userID, username: username).relationship
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // The write succeeded; a failed refetch shouldn't report it as failed.
+            // A follow of a protected account shows as Following until the next refresh.
+            return XRelationship(isFollowing: following)
+        }
     }
 
     /// Warms a write's metadata in the background, so the tap doesn't wait for discovery.
