@@ -20,5 +20,9 @@ struct MediaView: View {
         if let videos = media.videos, !videos.isEmpty {
             VideoView(video: videos[0], tweet: tweet)
         }
+
+        if let gif = media.animated?.first {
+            AnimatedGIFView(gif: gif)
+        }
     }
 }

@@ -286,7 +286,7 @@ nonisolated struct XPostParser {
             case "animated_gif":
                 let thumb = entry["media_url_https"] as? String ?? ""
                 if let url = ((entry["video_info"] as? [String: Any])?["variants"] as? [[String: Any]])?.first?["url"] as? String {
-                    animated.append(AnimatedMedia(thumbnailUrl: thumb, videoUrl: url))
+                    animated.append(AnimatedMedia(thumbnailUrl: thumb, videoUrl: url, aspectRatio: Self.aspectRatio(of: entry)))
                 }
             default:
                 continue

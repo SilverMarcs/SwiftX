@@ -47,6 +47,8 @@ nonisolated struct VideoVariant: Codable {
 nonisolated struct AnimatedMedia: Codable {
     let thumbnailUrl: String
     let videoUrl: String
+    /// Width divided by height. `nil` when X omits it, or in posts saved before it was kept.
+    let aspectRatio: Double?
 }
 
 // MARK: - Place
