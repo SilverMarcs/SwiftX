@@ -14,6 +14,7 @@ struct TweetView: View {
     @Environment(NavigationPathManager.self) private var navManager
     
     @State private var menuOnQuote = false
+    @State private var bookmarkError: String?
 
     private var menuTweet: any TweetContentProtocol {
         if menuOnQuote, let quote = tweet.quotedTweet { return quote }
@@ -81,6 +82,13 @@ struct TweetView: View {
             TweetActions(tweet: menuTweet)
         } preview: {
             TweetMenuPreview(tweet: menuTweet)
+        }
+        // The menu closes before a bookmark request can report an error.
+        .environment(\.bookmarkError, $bookmarkError)
+        .alert("Couldn't Update Saved Post", isPresented: Binding {
+            bookmarkError != nil
+        } set: { if !$0 { bookmarkError = nil } }) { } message: {
+            Text(bookmarkError ?? "Please try again.")
         }
     }
 }

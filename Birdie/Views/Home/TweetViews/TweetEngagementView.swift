@@ -27,6 +27,10 @@ struct TweetEngagementView: View {
             .accessibilityLabel("\(tweet.likeCount) likes")
 
             TweetBookmarkButton(tweet: tweet)
+                .labelStyle(.iconOnly)
+                .font(.subheadline)
+                .imageScale(.small)
+                .buttonStyle(.plain)
         }
         .lineLimit(1)
     }

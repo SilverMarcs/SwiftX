@@ -81,6 +81,10 @@ struct TweetActions: View {
             navManager.path.append(NavigationDestination.userDetail(tweet.user))
         }
 
+        Divider()
+
+        TweetBookmarkButton(tweet: tweet)
+
         if let url = tweet.twitterWebUrl {
             SwiftUI.Link(destination: url) {
                 Label("Open in X", systemImage: "arrow.up.right")
