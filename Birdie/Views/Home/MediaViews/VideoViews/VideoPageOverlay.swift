@@ -7,6 +7,7 @@ struct VideoPageOverlay: View {
     let page: SMVVideoPageContext
     let post: Tweet
     private var bookmarks: XBookmarkStore { .shared }
+    @State private var bookmarkError: String?
 
     var body: some View {
         Group {
@@ -14,7 +15,14 @@ struct VideoPageOverlay: View {
                 let isSaved = bookmarks.isBookmarked(post)
                 Button(isSaved ? "Unsave Post" : "Save Post",
                        systemImage: isSaved ? "bookmark.fill" : "bookmark") {
-                    Task { try? await bookmarks.toggle(post) }
+                    Task {
+                        do {
+                            try await bookmarks.toggle(post)
+                        } catch {
+                            guard !(error is CancellationError) else { return }
+                            bookmarkError = error.localizedDescription
+                        }
+                    }
                 }
                 .labelStyle(.iconOnly)
                 .contentTransition(.symbolEffect(.replace))
@@ -27,6 +35,11 @@ struct VideoPageOverlay: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .transition(.opacity)
             }
+        }
+        .alert("Couldn't Update Saved Post", isPresented: Binding {
+            bookmarkError != nil
+        } set: { if !$0 { bookmarkError = nil } }) { } message: {
+            Text(bookmarkError ?? "Please try again.")
         }
         .onChange(of: page.isCurrent, initial: true) { _, isCurrent in
             if isCurrent { XSeenPosts.shared.markSeen(id: page.item.id) }
