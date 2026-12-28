@@ -11,15 +11,12 @@ struct TweetItemsView: View {
     let tweets: [Tweet]
     var onAppear: @MainActor (Tweet) -> Void = { _ in }
     @Environment(NavigationPathManager.self) private var navManager
-    
+
     var body: some View {
         ForEach(tweets) { tweet in
-            Button {
+            TweetView(tweet: tweet, onOpen: {
                 navManager.path.append(NavigationDestination.tweetDetail(tweet))
-            } label: {
-                TweetView(tweet: tweet)
-            }
-            .buttonStyle(.plain)
+            })
             .onAppear { onAppear(tweet) }
             .listRowSeparator(.visible, edges: .bottom)
             .listRowSeparator(.hidden, edges: .top)
