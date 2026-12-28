@@ -25,13 +25,20 @@ struct TweetDetailView: View {
                 .listRowSeparator(.visible, edges: .bottom)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
 
-            if isLoading {
-                UniversalProgressView()
-                    .frame(maxWidth: 800)
-                    .frame(maxWidth: .infinity)
-            } else if let errorMessage {
-                FeedRetryRow(message: errorMessage) { await loadReplies() }
-            } else if !replies.isEmpty {
+            // Loaded replies stay while they reload, for example after posting a reply.
+            if replies.isEmpty {
+                if isLoading {
+                    UniversalProgressView()
+                        .frame(maxWidth: 800)
+                        .frame(maxWidth: .infinity)
+                } else if let errorMessage {
+                    FeedRetryRow(message: errorMessage) { await loadReplies() }
+                }
+            } else {
+                if let errorMessage, !isLoading {
+                    FeedRetryRow(message: errorMessage) { await loadReplies() }
+                }
+
                 Text("Replies")
                     .font(.title2)
                     .bold()
