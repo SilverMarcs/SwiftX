@@ -41,7 +41,7 @@ nonisolated struct XPostParser {
 
         let url = "https://x.com/\(user.username)/status/\(idStr)"
         let createdAt = (obj["created_at"] as? String) ?? ""
-        let date = parseDate(from: createdAt)
+        let date = parseDate(from: createdAt, postID: id)
 
         let replyCount = obj["reply_count"] as? Int ?? 0
         let retweetCount = obj["retweet_count"] as? Int ?? 0
@@ -380,9 +380,19 @@ nonisolated struct XPostParser {
         return nil
     }
 
-    private static func parseDate(from source: String) -> Date {
-        TweetDateParser.parse(source) ?? Date()
+    private static func parseDate(from source: String, postID: Int? = nil) -> Date {
+        if let date = TweetDateParser.parse(source) { return date }
+        // A post ID is a Snowflake ID, which holds its creation time, so a missing or
+        // unreadable date doesn't show the post as "now".
+        if let postID, postID >= firstSnowflakeID {
+            return Date(timeIntervalSince1970: Double((postID >> 22) + snowflakeEpochMilliseconds) / 1000)
+        }
+        return Date()
     }
+
+    private static let snowflakeEpochMilliseconds = 1_288_834_974_657
+    /// The first post X numbered with a Snowflake ID (November 2010).
+    private static let firstSnowflakeID = 29_700_859_247
 
     private static func toOldRepresentation(_ obj: [String: Any]) -> OldRepresentation {
         var typed: [String: [[String: Any]]] = [:]
