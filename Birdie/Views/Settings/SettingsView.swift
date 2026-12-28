@@ -28,7 +28,6 @@ struct SettingsView: View {
             Section("Images") {
                 CacheManagerView()
             }
-            // SupportSettingsView()
             #if os(iOS)
             if showAppIconPicker && AppIconStore.supportsAlternateIcons {
                 Section {
