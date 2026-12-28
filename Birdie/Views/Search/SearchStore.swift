@@ -35,6 +35,7 @@ final class SearchStore {
         errors = [:]
         paginationErrors = [:]
         paginations = [:]
+        loadingScopes = []
         loadingMoreScopes = []
     }
 
@@ -45,8 +46,9 @@ final class SearchStore {
 
     func submit() async {
         let searchQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard loadingScopes.isEmpty, XSessionStore.shared.isAuthenticated, !searchQuery.isEmpty else { return }
+        guard XSessionStore.shared.isAuthenticated, !searchQuery.isEmpty else { return }
 
+        // A new query replaces one still loading; its late results are ignored.
         if submittedQuery != searchQuery {
             clearResults()
             submittedQuery = searchQuery
@@ -68,7 +70,7 @@ final class SearchStore {
         loadingScopes.insert(searchScope)
         loadingMoreScopes.remove(searchScope)
         errors[searchScope] = nil
-        defer { loadingScopes.remove(searchScope) }
+        defer { if paginations[searchScope]?.generation == requestGeneration { loadingScopes.remove(searchScope) } }
 
         do {
             switch searchScope {
