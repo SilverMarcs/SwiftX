@@ -22,21 +22,32 @@ struct TweetView: View {
         return tweet
     }
 
-    // List provides one context menu per row. Track where the touch began
-    // without recognizing a second long press or competing with the menu.
-    private func trackPress(onQuote: Bool) -> some Gesture {
-        LongPressGesture(minimumDuration: .infinity)
-            .onChanged { _ in menuOnQuote = onQuote }
+    // List provides one context menu per row. Only rows with a quote need
+    // to distinguish which post the user pressed.
+    @ViewBuilder
+    private func menuTarget(isQuote: Bool, @ViewBuilder content: () -> some View) -> some View {
+        if tweet.quotedTweet == nil {
+            content()
+        } else {
+            #if os(iOS)
+            content().gesture(MenuTouch { menuOnQuote = isQuote })
+            #else
+            content().onHover { inside in
+                if inside { menuOnQuote = isQuote }
+            }
+            #endif
+        }
     }
 
     private func embeddedPost(_ post: Retweet, isQuote: Bool) -> some View {
-        Button {
-            navManager.path.append(NavigationDestination.tweetDetail(Tweet(from: post)))
-        } label: {
-            RetweetView(tweet: post)
+        menuTarget(isQuote: isQuote) {
+            Button {
+                navManager.path.append(NavigationDestination.tweetDetail(Tweet(from: post)))
+            } label: {
+                RetweetView(tweet: post)
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(trackPress(onQuote: isQuote), isEnabled: tweet.quotedTweet != nil)
     }
 
     @ViewBuilder private var post: some View {
@@ -51,7 +62,7 @@ struct TweetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Group {
+            menuTarget(isQuote: false) {
                 if let onOpen {
                     Button(action: onOpen) {
                         VStack(alignment: .leading, spacing: 10) { post }
@@ -62,7 +73,6 @@ struct TweetView: View {
                     post
                 }
             }
-            .simultaneousGesture(trackPress(onQuote: false), isEnabled: tweet.quotedTweet != nil)
             
             if let quotedTweet = tweet.quotedTweet {
                 embeddedPost(quotedTweet, isQuote: true)
@@ -92,3 +102,30 @@ struct TweetView: View {
         }
     }
 }
+
+#if os(iOS)
+// Fail immediately after touch-down so the list, buttons and context menu
+// can recognize their own gestures.
+private struct MenuTouch: UIGestureRecognizerRepresentable {
+    let onTouch: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let recognizer = Recognizer()
+        recognizer.onTouch = onTouch
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
+        recognizer.onTouch = onTouch
+    }
+
+    final class Recognizer: UIGestureRecognizer {
+        var onTouch: (() -> Void)?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            onTouch?()
+            state = .failed
+        }
+    }
+}
+#endif
