@@ -28,6 +28,9 @@ struct SettingsView: View {
             Section("Images") {
                 CacheManagerView()
             }
+            Section {
+                SupportButton(appName: "Birdie")
+            }
             #if os(iOS)
             if showAppIconPicker && AppIconStore.supportsAlternateIcons {
                 Section {

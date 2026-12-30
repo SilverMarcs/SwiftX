@@ -18,6 +18,7 @@ struct BirdieApp: App {
     }
 
     init() {
+        TipStore.start()
         #if !os(macOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         #endif

@@ -59,6 +59,7 @@ struct TweetDetailView: View {
                 Task { await loadReplies() }
             }
         }
+        .tipPrompt(appName: "Birdie", openedID: tweet.id)
         .task {
             if !loaded {
                 await loadReplies()
