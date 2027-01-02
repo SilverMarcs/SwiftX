@@ -11,6 +11,20 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        Group {
+            if XSessionStore.shared.needsFirstSignIn {
+                WelcomeView()
+            } else {
+                tabs
+            }
+        }
+        .onChange(of: scenePhase) {
+            // A launch before first unlock can't read the Keychain; retry once the app is in use.
+            if scenePhase == .active { try? XSessionStore.shared.reloadIfUnreadable() }
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             Tab("Feed", systemImage: "bird") {
                 TabNavigationStack {
@@ -47,12 +61,8 @@ struct ContentView: View {
             }
             return .systemAction(prefersInApp: true) // Other URLs open in-app
         })
-        .onChange(of: scenePhase) {
-            // A launch before first unlock can't read the Keychain; retry once the app is in use.
-            if scenePhase == .active { try? XSessionStore.shared.reloadIfUnreadable() }
-        }
-
     }
+
     private func isYouTubeURL(_ url: URL) -> Bool {
         guard let host = url.host()?.lowercased() else { return false }
         return host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be"

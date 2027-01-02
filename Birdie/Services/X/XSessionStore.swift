@@ -72,6 +72,8 @@ final class XSessionStore {
         bookmarks = XBookmarkStore(accountID: id)
     }
 
+    // Expired accounts still need the account switcher. A locked Keychain isn't an empty one.
+    var needsFirstSignIn: Bool { collection.records.isEmpty && !storageUnreadable }
     var accounts: [XAccount] { collection.records.map(\.account) }
     var activeAccountID: Int? { collection.activeAccountID }
     private var activeRecord: XSessionRecord? {
