@@ -10,12 +10,13 @@ struct XOperationDefinition: Sendable {
     let isMutation: Bool
     let relayVariables: [String: Bool]
     let fieldToggles: [String: Bool]
-    let assetPrefixes: [String]
+    /// The X web route whose scripts declare this operation, or nil when X's web client no longer has it.
+    let route: String?
 
     init(_ name: String, canonicalName: String? = nil, queryID: String? = nil,
          method: String = "GET", isRelay: Bool = true, isMutation: Bool = false,
          relayVariables: [String: Bool] = [:], fieldToggles: [String: Bool] = [:],
-         assetPrefixes: [String] = []) {
+         route: String? = nil) {
         self.name = name
         self.canonicalName = canonicalName ?? name
         self.queryID = queryID
@@ -24,7 +25,7 @@ struct XOperationDefinition: Sendable {
         self.isMutation = isMutation
         self.relayVariables = relayVariables
         self.fieldToggles = fieldToggles
-        self.assetPrefixes = assetPrefixes
+        self.route = route
     }
 
     func operation(queryID: String, isRelay: Bool? = nil, endpoint: URL? = nil,

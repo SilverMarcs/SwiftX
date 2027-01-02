@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Latest posts for a tapped hashtag or cashtag.
+/// Top posts for a tapped hashtag or cashtag.
 struct TweetSearchResultsView: View {
     let query: String
     @State private var store = SearchStore()

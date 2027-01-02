@@ -105,23 +105,30 @@ struct XClient {
         return try await XTimelineResponse.page(from: json).tweets.filter { $0.inReplyToTweetId == tweetID }
     }
 
+    /// Uses X's default "Top" ranking. "Latest" returns every match by time, mostly spam for common words.
     func searchTweets(query: String, cursor: String? = nil) async throws -> XTimelinePage {
-        let page = try await search(query: query, product: "Latest", cursor: cursor)
-        return XTimelinePage(tweets: page?.tweets ?? [], nextCursor: page?.nextCursor)
+        try await XTimelineResponse.page(from: search(query: query, product: "Top", cursor: cursor))
     }
 
     func searchUsers(query: String, cursor: String? = nil) async throws -> (users: [User], nextCursor: String?) {
-        let page = try await search(query: query, product: "People", cursor: cursor)
-        return (page?.users ?? [], page?.nextCursor)
+        let page = try XUserSearchResponse(json: await search(query: query, product: "People", cursor: cursor))
+        return (page.users, page.nextCursor)
     }
 
     func setFollowing(userID: Int, following: Bool, username: String? = nil) async throws -> XRelationship {
         guard userID != sessionStore.account?.id else { throw XClientError.apiError }
-        let json = try await perform(Self.followOperation(following), variables: ["targetUserId": String(userID)])
-        let field = following ? "follow_user" : "unfollow_user"
-        let expected = following ? "FollowSuccessResult" : "UnfollowSuccessResult"
-        guard let result = (json["data"] as? [String: Any])?[field] as? [String: Any],
-              result["__typename"] as? String == expected else { throw XClientError.apiError }
+        let accountID = sessionStore.activeAccountID
+        guard let credentials = sessionStore.credentials, credentials.isValid else { throw XClientError.signedOut }
+        // X's web client follows through this older endpoint rather than GraphQL.
+        let action = following ? "create" : "destroy"
+        var request = URLRequest(url: URL(string: "https://api.x.com/1.1/friendships/\(action).json")!)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.allHTTPHeaderFields = credentials.headers
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "content-type")
+        request.httpBody = Data("user_id=\(userID)".utf8)
+        let json = try await send(request, credentials: credentials, accountID: accountID).validated()
+        guard json["id_str"] as? String == String(userID) else { throw XClientError.invalidResponse }
         try Task.checkCancellation()
         // Protected accounts may return a request instead of an immediate follow.
         do {
@@ -135,26 +142,13 @@ struct XClient {
         }
     }
 
-    /// Warms a write's metadata in the background, so the tap doesn't wait for discovery.
-    func prepareFollowing(_ following: Bool) { prepareWrite(Self.followOperation(following)) }
-
-    func prepareReply() { prepareWrite("createTweetMutation") }
-
-    private func prepareWrite(_ name: String) {
-        guard sessionStore.isAuthenticated else { return }
-        Task { await registry.refresh(for: name, inBackground: true) }
-    }
-
-    private static func followOperation(_ following: Bool) -> String {
-        following ? "followUserMutation" : "unfollowUserMutation"
-    }
-
-    /// Posts a text reply and returns the new post's ID. A write is never replayed.
+    /// Posts a text reply and returns the new post's ID.
     @discardableResult
     func postReply(to tweetID: Int, text: String) async throws -> Int {
-        let json = try await perform("createTweetMutation", variables: [
+        let json = try await perform("CreateTweet", variables: [
             "tweet_text": text,
-            "reply": ["in_reply_to_tweet_id": String(tweetID), "exclude_reply_user_ids": [String]()]
+            "reply": ["in_reply_to_tweet_id": String(tweetID), "exclude_reply_user_ids": [String]()],
+            "isEdit": false
         ])
         guard let create = (json["data"] as? [String: Any])?["create_tweet"] as? [String: Any],
               let results = create["tweet_results"] as? [String: Any],
@@ -163,12 +157,10 @@ struct XClient {
     }
 
     /// Fetches one page of results. The caller keeps the cursor to load the next one.
-    private func search(query: String, product: String, cursor: String?) async throws -> XSearchResponse? {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return nil }
+    private func search(query: String, product: String, cursor: String?) async throws -> [String: Any] {
         var variables: [String: Any] = ["rawQuery": query, "product": product, "querySource": "typed_query", "count": 20, "withMediaGridTweet": false]
         if let cursor { variables["cursor"] = cursor }
-        return try XSearchResponse(json: await perform("SearchByRawQuery", variables: variables))
+        return try await perform("SearchByRawQuery", variables: variables)
     }
 
     func perform(_ name: String, variables: [String: Any], credentials override: XCredentials? = nil) async throws -> [String: Any] {
@@ -177,45 +169,52 @@ struct XClient {
         let accountID = override == nil ? sessionStore.activeAccountID : nil
         guard let credentials = override ?? sessionStore.credentials, credentials.isValid else { throw XClientError.signedOut }
         guard var operation = registry.operation(named: name) else { throw XClientError.operationUnavailable }
-        if operation.isMutation {
-            // Refresh public metadata before a write; an uncertain write response is never replayed.
-            await registry.refresh(for: name)
-            try Task.checkCancellation()
-            guard let refreshed = registry.operation(named: name) else { throw XClientError.operationUnavailable }
-            operation = refreshed
-        }
-
         for attempt in 0..<2 {
             let request = try XGraphQLRequest.make(operation: operation, variables: variables, credentials: credentials)
-            let (body, response) = try await session.data(for: request)
-            try Task.checkCancellation()
-            guard let response = response as? HTTPURLResponse else { throw XClientError.invalidResponse }
-            let json = await Self.decode(body)
-            try Task.checkCancellation()
-            let codes = (json?["errors"] as? [[String: Any]] ?? []).compactMap { $0["code"] as? Int }
-            if response.statusCode == 401 || codes.contains(where: [32, 89, 215, 239].contains) {
-                if let accountID { sessionStore.expire(accountID: accountID, credentials: credentials) }
-                throw XClientError.sessionExpired
-            }
-            if response.statusCode == 429 || codes.contains(88) { throw XClientError.rateLimited }
-            if response.statusCode == 404 { registry.invalidateMetadata(for: name) }
-            let shouldRefresh = [400, 404].contains(response.statusCode)
-                || (response.statusCode == 422 && ["UserByScreenName", "immersiveTimelineQuery"].contains(name))
-            if !operation.isMutation, attempt == 0, shouldRefresh {
-                await registry.refresh(for: name, force: true)
+            let reply = try await send(request, credentials: credentials, accountID: accountID)
+            // 404 means X retired the query ID, so nothing ran and even a write is safe to send again.
+            // 400 and 422 mean a query's inputs changed.
+            let isOutdated = reply.status == 404 || (!operation.isMutation && [400, 422].contains(reply.status))
+            if attempt == 0, isOutdated {
+                await registry.refresh(for: name)
                 try Task.checkCancellation()
                 if let refreshed = registry.operation(named: name), refreshed != operation {
                     operation = refreshed
                     continue
                 }
             }
+            return try reply.validated()
+        }
+        throw XClientError.invalidResponse
+    }
+
+    private struct Reply {
+        let status: Int
+        let json: [String: Any]?
+        var codes: [Int] { (json?["errors"] as? [[String: Any]] ?? []).compactMap { $0["code"] as? Int } }
+
+        func validated() throws -> [String: Any] {
             if let code = codes.first { throw XClientError.apiErrorCode(code) }
-            guard (200..<300).contains(response.statusCode) else { throw XClientError.httpStatus(response.statusCode) }
+            guard (200..<300).contains(status) else { throw XClientError.httpStatus(status) }
             guard let json else { throw XClientError.invalidResponse }
             if let errors = json["errors"] as? [Any], !errors.isEmpty { throw XClientError.apiError }
             return json
         }
-        throw XClientError.invalidResponse
+    }
+
+    /// Sends one request, turning an expired session or a rate limit into an error.
+    private func send(_ request: URLRequest, credentials: XCredentials, accountID: Int?) async throws -> Reply {
+        let (body, response) = try await session.data(for: request)
+        try Task.checkCancellation()
+        guard let response = response as? HTTPURLResponse else { throw XClientError.invalidResponse }
+        let reply = await Reply(status: response.statusCode, json: Self.decode(body))
+        try Task.checkCancellation()
+        if reply.status == 401 || reply.codes.contains(where: [32, 89, 215, 239].contains) {
+            if let accountID { sessionStore.expire(accountID: accountID, credentials: credentials) }
+            throw XClientError.sessionExpired
+        }
+        if reply.status == 429 || reply.codes.contains(88) { throw XClientError.rateLimited }
+        return reply
     }
 
     /// Decodes a response away from the main actor; a timeline page is hundreds of kilobytes.

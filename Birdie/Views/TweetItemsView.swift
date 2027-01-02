@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+/// Rows for a list of posts. Every post shown is reported to X as seen.
 struct TweetItemsView: View {
     let tweets: [Tweet]
     var onAppear: @MainActor (Tweet) -> Void = { _ in }
@@ -17,7 +18,10 @@ struct TweetItemsView: View {
             TweetView(tweet: tweet, onOpen: {
                 navManager.path.append(NavigationDestination.tweetDetail(tweet))
             })
-            .onAppear { onAppear(tweet) }
+            .onAppear {
+                XSeenPosts.shared.markSeen(tweet)
+                onAppear(tweet)
+            }
             .listRowSeparator(.visible, edges: .bottom)
             .listRowSeparator(.hidden, edges: .top)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }

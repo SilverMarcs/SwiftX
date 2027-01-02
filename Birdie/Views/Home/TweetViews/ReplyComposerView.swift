@@ -50,7 +50,6 @@ struct ReplyComposerView: View {
         .interactiveDismissDisabled(isPosting || !trimmedText.isEmpty)
         .onAppear {
             isFocused = true
-            XClient.shared.prepareReply()
         }
     }
 

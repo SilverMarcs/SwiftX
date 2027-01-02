@@ -1,6 +1,6 @@
 import Foundation
 
-/// Queues posts shown in the home feed or full-screen video viewer for reporting to X.
+/// Queues posts shown in any list, or in the full-screen video viewer, for reporting to X.
 ///
 /// Like the web client, posts wait here only until the next home timeline request sends
 /// them as `seenTweetIds`, then they're dropped. The queue belongs to one account at a time.
@@ -8,7 +8,7 @@ final class XSeenPosts {
     static let shared = XSeenPosts()
 
     private static let key = "x.seenTweetIds"
-    // Keeps the GET request short; a request goes out about every 20 posts anyway.
+    // Keeps the GET request short. X accepts this many.
     private static let limit = 200
 
     private var accountID: Int?

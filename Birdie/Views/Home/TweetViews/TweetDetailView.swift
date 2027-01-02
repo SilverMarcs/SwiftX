@@ -19,6 +19,7 @@ struct TweetDetailView: View {
     var body: some View {
         List {
             TweetView(tweet: tweet, onReply: { showingReply = true })
+                .onAppear { XSeenPosts.shared.markSeen(tweet) }
                 .frame(maxWidth: 800)
                 .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden, edges: .top)

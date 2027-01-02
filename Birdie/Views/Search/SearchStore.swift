@@ -4,7 +4,7 @@ import Observation
 @Observable
 final class SearchStore {
     var query = ""
-    var scope: SearchScope = .users
+    var scope: SearchScope = .tweets
     private(set) var submittedQuery = ""
     private(set) var tweets: [Tweet] = []
     private(set) var users: [User] = []

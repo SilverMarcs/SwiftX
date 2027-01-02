@@ -76,8 +76,9 @@ nonisolated struct XTimelineResponse {
         page = XTimelinePage(tweets: tweets, nextCursor: nextCursor)
     }
 
-    private static func instructions(in json: [String: Any]) -> [[String: Any]]? {
+    static func instructions(in json: [String: Any]) -> [[String: Any]]? {
         let paths = [
+            ["data", "search_by_raw_query", "search_timeline", "timeline", "instructions"],
             ["data", "bookmark_timeline_v2", "timeline", "instructions"],
             ["data", "immersive_viewer_explore_mixer_timeline", "timeline", "instructions"],
             ["data", "home", "home_timeline_urt", "instructions"],
@@ -98,8 +99,9 @@ nonisolated struct XTimelineResponse {
         return nil
     }
 
-    private static func isPromoted(_ object: [String: Any]) -> Bool {
-        object["promotedMetadata"] != nil || object["promoted_metadata"] != nil
+    /// Checks for an object because Relay payloads can send the field as null on ordinary posts.
+    static func isPromoted(_ object: [String: Any]) -> Bool {
+        object["promotedMetadata"] is [String: Any] || object["promoted_metadata"] is [String: Any]
             || ((object["entryId"] ?? object["entry_id"]) as? String)?.hasPrefix("promoted-") == true
     }
 }
